@@ -83,4 +83,22 @@ public enum GatheringFixture {
                 .rounds(rounds)
                 .build();
     }
+
+    // 모임장이 직접 참여한 모임이다.
+    public Gathering createWithHostParticipant(
+            Long id,
+            LocalDateTime openedAt,
+            List<Participant> participants,
+            List<GatheringRound> rounds,
+            Long hostParticipantId) {
+        return Gathering.builder()
+                .id(id)
+                .hostMemberId(hostMemberId)
+                .hostParticipantId(hostParticipantId)
+                .name(name)
+                .openedAt(openedAt)
+                .participants(participants)
+                .rounds(rounds)
+                .build();
+    }
 }

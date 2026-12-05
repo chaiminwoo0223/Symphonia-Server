@@ -52,6 +52,10 @@ public class Gathering {
         return GatheringPolicy.recordingClosesAt(openedAt, recordingExtended);
     }
 
+    public boolean isHostParticipant(Long participantId) {
+        return participantId.equals(hostParticipantId);
+    }
+
     public void extendRecording() {
         recordingExtended = true;
     }

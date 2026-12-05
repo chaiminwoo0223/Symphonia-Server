@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.symphonia.RepositoryTest;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,25 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
             assertThat(deviceTokenJpaRepository.findAll())
                     .extracting(DeviceTokenJpaEntity::getToken, DeviceTokenJpaEntity::getMemberId)
                     .containsExactly(tuple(DEVICE_TOKEN, OTHER_MEMBER_ID));
+        }
+    }
+
+    @Nested
+    @DisplayName("findAllByMemberId 메서드는")
+    class FindAllByMemberId {
+
+        @Test
+        @DisplayName("그 회원의 토큰만 반환한다")
+        void shouldReturnOnlyTokensOfMember() {
+            // given
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, OTHER_MEMBER_ID);
+
+            // when
+            List<String> result = deviceTokenRepository.findAllByMemberId(MEMBER_ID);
+
+            // then
+            assertThat(result).containsExactly(DEVICE_TOKEN);
         }
     }
 
