@@ -22,6 +22,7 @@ import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -44,6 +45,9 @@ class FcmPushClientTest extends UnitTest {
             GoogleCredentials.create(new AccessToken("access-token", null));
     private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(1);
 
+    // 응답 없는 인증 갱신을 흉내 낸 스레드는 테스트가 끝나면 풀어 준다.
+    private final CountDownLatch refreshReleased = new CountDownLatch(1);
+
     private MockRestServiceServer mockServer;
     private RestClient restClient;
     private FcmPushClient fcmPushClient;
@@ -54,6 +58,11 @@ class FcmPushClientTest extends UnitTest {
         mockServer = MockRestServiceServer.bindTo(builder).build();
         restClient = builder.build();
         fcmPushClient = new FcmPushClient(restClient, CREDENTIALS, SEND_URI, TOKEN_TIMEOUT);
+    }
+
+    @AfterEach
+    void tearDown() {
+        refreshReleased.countDown();
     }
 
     @Nested
@@ -182,12 +191,11 @@ class FcmPushClientTest extends UnitTest {
         @DisplayName("인증 토큰 갱신이 정한 시간 안에 끝나지 않으면 기다리지 않고 실패로 알린다")
         void shouldReturnFailedWhenTokenRefreshTimesOut() {
             // given
-            CountDownLatch released = new CountDownLatch(1);
             CountDownLatch finished = new CountDownLatch(1);
             FcmPushClient client =
                     new FcmPushClient(
                             restClient,
-                            hangingCredentials(released, finished),
+                            hangingCredentials(finished),
                             SEND_URI,
                             Duration.ofMillis(100));
 
@@ -197,7 +205,6 @@ class FcmPushClientTest extends UnitTest {
             // then
             assertThat(result).isEqualTo(PushResult.FAILED);
             assertThat(finished.getCount()).isEqualTo(1);
-            released.countDown();
         }
 
         // 실제 요청 팩토리가 던지는 예외로 판정해야 하므로 로컬 소켓을 열어 확인한다.
@@ -246,13 +253,12 @@ class FcmPushClientTest extends UnitTest {
             }
         }
 
-        private GoogleCredentials hangingCredentials(
-                CountDownLatch released, CountDownLatch finished) {
+        private GoogleCredentials hangingCredentials(CountDownLatch finished) {
             return new GoogleCredentials() {
                 @Override
                 public AccessToken refreshAccessToken() throws IOException {
                     try {
-                        released.await(10, TimeUnit.SECONDS);
+                        refreshReleased.await(10, TimeUnit.SECONDS);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
