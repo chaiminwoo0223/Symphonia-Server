@@ -1,11 +1,13 @@
 package com.symphonia.notification.application.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import com.symphonia.UnitTest;
 import com.symphonia.notification.application.dto.command.SendNotificationCommand;
 import com.symphonia.notification.application.dto.result.DeviceTokensResult;
+import com.symphonia.notification.application.dto.result.SendNotificationResult;
 import com.symphonia.notification.application.usecase.DeleteDeviceTokenUseCase;
 import com.symphonia.notification.application.usecase.GetDeviceTokensUseCase;
 import com.symphonia.notification.domain.client.PushClient;
@@ -52,12 +54,29 @@ class SendNotificationServiceTest extends UnitTest {
             given(pushClient.send("alive", MESSAGE)).willReturn(PushResult.DELIVERED);
 
             // when
-            sendNotificationService.send(COMMAND);
+            SendNotificationResult result = sendNotificationService.send(COMMAND);
 
             // then
+            assertThat(result.pushResult()).isEqualTo(PushResult.DELIVERED);
             then(pushClient).should().send("alive", MESSAGE);
             then(deleteDeviceTokenUseCase).should().delete("expired");
             then(deleteDeviceTokenUseCase).shouldHaveNoMoreInteractions();
+        }
+
+        @Test
+        @DisplayName("성공한 기기가 없고 결과를 알 수 없는 기기가 있으면 알 수 없음을 반환한다")
+        void shouldReturnUnknownWhenNoneDeliveredAndAnyUnknown() {
+            // given
+            given(getDeviceTokensUseCase.getByMemberId(MEMBER_ID))
+                    .willReturn(DeviceTokensResult.of(List.of("failed", "unknown")));
+            given(pushClient.send("failed", MESSAGE)).willReturn(PushResult.FAILED);
+            given(pushClient.send("unknown", MESSAGE)).willReturn(PushResult.UNKNOWN);
+
+            // when
+            SendNotificationResult result = sendNotificationService.send(COMMAND);
+
+            // then
+            assertThat(result.pushResult()).isEqualTo(PushResult.UNKNOWN);
         }
     }
 }

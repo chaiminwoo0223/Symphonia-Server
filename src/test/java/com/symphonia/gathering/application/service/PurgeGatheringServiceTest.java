@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 
 import com.symphonia.UnitTest;
+import com.symphonia.gathering.application.event.GatheringPurgedEvent;
 import com.symphonia.gathering.domain.entity.Settlement;
 import com.symphonia.gathering.domain.exception.GatheringSharesSentException;
 import com.symphonia.gathering.domain.exception.NotGatheringHostException;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.springframework.context.ApplicationEventPublisher;
 
 @DisplayName("PurgeGatheringService 단위 테스트")
 class PurgeGatheringServiceTest extends UnitTest {
@@ -70,6 +72,7 @@ class PurgeGatheringServiceTest extends UnitTest {
     @Mock private GatheringPairingRepository gatheringPairingRepository;
     @Mock private SettlementRepository settlementRepository;
     @Mock private RecordPairingSelectionUseCase recordPairingSelectionUseCase;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @Nested
     @DisplayName("discardDataKeyIfExpired 메서드는")
@@ -483,6 +486,7 @@ class PurgeGatheringServiceTest extends UnitTest {
             then(gatheringPairingRepository).should().deleteByGatheringId(GATHERING_ID);
             then(gatheringPairingRepository).should(never()).findByGatheringId(anyLong());
             then(gatheringRepository).should().delete(GATHERING_ID);
+            then(eventPublisher).should().publishEvent(new GatheringPurgedEvent(GATHERING_ID));
             then(recordPairingSelectionUseCase).shouldHaveNoInteractions();
         }
     }
@@ -651,6 +655,7 @@ class PurgeGatheringServiceTest extends UnitTest {
                         gatheringPairingRepository,
                         settlementRepository,
                         recordPairingSelectionUseCase,
+                        eventPublisher,
                         clock);
     }
 }

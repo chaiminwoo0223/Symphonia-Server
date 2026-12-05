@@ -84,3 +84,8 @@ gathering:
   # 개인정보 파기 스윕(#128)의 주기다. 안내하는 보유 기간(최대 30일)보다 하루 일찍 파기 대상이 되므로, 하루 안에 여러 번 돌면 된다.
   purge:
     interval: 1h
+
+# 기록 마감 임박 알림의 대상을 찾는 주기다.
+notification:
+  closing-reminder:
+    interval: 5m

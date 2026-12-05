@@ -1,5 +1,6 @@
 package com.symphonia.gathering.infrastructure.jpa;
 
+import com.symphonia.gathering.domain.vo.ClosingGathering;
 import com.symphonia.gathering.domain.vo.HostedGathering;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
@@ -54,6 +55,37 @@ public interface GatheringJpaRepository extends JpaRepository<GatheringJpaEntity
             ORDER BY gathering.id DESC
             """)
     List<HostedGathering> findAllHostedByIds(@Param("ids") List<Long> ids);
+
+    // 마감 시각은 저장하지 않으므로 연 시각의 범위로 거른다. 연장한 모임과 아닌 모임은 범위가 다르다.
+    @Query(
+            """
+            SELECT new com.symphonia.gathering.domain.vo.ClosingGathering(
+                gathering.id,
+                gathering.hostMemberId,
+                gathering.name,
+                gathering.openedAt,
+                gathering.recordingExtended)
+            FROM GatheringJpaEntity gathering
+            WHERE ((gathering.recordingExtended = false
+                        AND gathering.openedAt > :openedAfter
+                        AND gathering.openedAt <= :openedUntil)
+                    OR (gathering.recordingExtended = true
+                        AND gathering.openedAt > :extendedOpenedAfter
+                        AND gathering.openedAt <= :extendedOpenedUntil))
+              AND (SELECT COUNT(participant) FROM ParticipantJpaEntity participant
+                    WHERE participant.gatheringId = gathering.id
+                      AND participant.withdrawnAt IS NULL) >= :minParticipantCount
+              AND NOT EXISTS (SELECT settlement.id FROM SettlementJpaEntity settlement
+                    WHERE settlement.gatheringId = gathering.id
+                      AND settlement.cancelledAt IS NULL)
+            ORDER BY gathering.id
+            """)
+    List<ClosingGathering> findAllUnsettledOpenedBetween(
+            @Param("openedAfter") LocalDateTime openedAfter,
+            @Param("openedUntil") LocalDateTime openedUntil,
+            @Param("extendedOpenedAfter") LocalDateTime extendedOpenedAfter,
+            @Param("extendedOpenedUntil") LocalDateTime extendedOpenedUntil,
+            @Param("minParticipantCount") long minParticipantCount);
 
     // 다른 요청이 잠근 모임은 그 요청이 끝날 때까지 기다린다.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

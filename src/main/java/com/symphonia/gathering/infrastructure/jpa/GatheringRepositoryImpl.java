@@ -5,9 +5,11 @@ import com.symphonia.gathering.domain.entity.GatheringRound;
 import com.symphonia.gathering.domain.entity.Participant;
 import com.symphonia.gathering.domain.policy.GatheringPolicy;
 import com.symphonia.gathering.domain.repository.GatheringRepository;
+import com.symphonia.gathering.domain.vo.ClosingGathering;
 import com.symphonia.gathering.domain.vo.HostedGathering;
 import com.symphonia.gathering.infrastructure.crypto.GatheringDataKey;
 import com.symphonia.gathering.infrastructure.crypto.GatheringMasterKey;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -139,6 +141,20 @@ public class GatheringRepositoryImpl implements GatheringRepository {
     @Override
     public List<HostedGathering> findAllHostedByIds(List<Long> gatheringIds) {
         return gatheringJpaRepository.findAllHostedByIds(gatheringIds);
+    }
+
+    @Override
+    public List<ClosingGathering> findAllUnsettledClosingBetween(
+            LocalDateTime from, LocalDateTime to) {
+        Duration period = GatheringPolicy.recordingPeriod(false);
+        Duration extendedPeriod = GatheringPolicy.recordingPeriod(true);
+
+        return gatheringJpaRepository.findAllUnsettledOpenedBetween(
+                from.minus(period),
+                to.minus(period),
+                from.minus(extendedPeriod),
+                to.minus(extendedPeriod),
+                GatheringPolicy.MIN_SETTLEABLE_PARTICIPANT_COUNT);
     }
 
     @Override

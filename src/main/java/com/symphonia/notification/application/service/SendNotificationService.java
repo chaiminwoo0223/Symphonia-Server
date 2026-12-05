@@ -1,12 +1,15 @@
 package com.symphonia.notification.application.service;
 
 import com.symphonia.notification.application.dto.command.SendNotificationCommand;
+import com.symphonia.notification.application.dto.result.SendNotificationResult;
 import com.symphonia.notification.application.usecase.DeleteDeviceTokenUseCase;
 import com.symphonia.notification.application.usecase.GetDeviceTokensUseCase;
 import com.symphonia.notification.application.usecase.SendNotificationUseCase;
 import com.symphonia.notification.domain.client.PushClient;
 import com.symphonia.notification.domain.vo.PushMessage;
 import com.symphonia.notification.domain.vo.PushResult;
+import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,14 +23,24 @@ public class SendNotificationService implements SendNotificationUseCase {
     private final PushClient pushClient;
 
     @Override
-    public void send(SendNotificationCommand command) {
+    public SendNotificationResult send(SendNotificationCommand command) {
         PushMessage message =
                 new PushMessage(command.type(), command.gatheringId(), command.gatheringName());
 
-        getDeviceTokensUseCase.getByMemberId(command.memberId()).deviceTokens().stream()
-                .filter(
-                        deviceToken ->
-                                pushClient.send(deviceToken, message) == PushResult.TOKEN_EXPIRED)
-                .forEach(deleteDeviceTokenUseCase::delete);
+        List<PushResult> results =
+                getDeviceTokensUseCase.getByMemberId(command.memberId()).deviceTokens().stream()
+                        .map(deviceToken -> sendTo(deviceToken, message))
+                        .toList();
+
+        return SendNotificationResult.of(PushResult.combine(results));
+    }
+
+    private PushResult sendTo(String deviceToken, PushMessage message) {
+        PushResult result = pushClient.send(deviceToken, message);
+        Optional.of(deviceToken)
+                .filter(_ -> result == PushResult.TOKEN_EXPIRED)
+                .ifPresent(deleteDeviceTokenUseCase::delete);
+
+        return result;
     }
 }

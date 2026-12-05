@@ -13,6 +13,7 @@ import com.symphonia.gathering.domain.entity.Participant;
 import com.symphonia.gathering.domain.exception.ParticipantPhoneNumberAlreadyUsedException;
 import com.symphonia.gathering.domain.policy.GatheringPolicy;
 import com.symphonia.gathering.domain.repository.GatheringRepository;
+import com.symphonia.gathering.domain.vo.ClosingGathering;
 import com.symphonia.gathering.domain.vo.HostedGathering;
 import com.symphonia.gathering.domain.vo.PhoneNumber;
 import com.symphonia.gathering.fixture.GatheringFixture;
@@ -407,6 +408,105 @@ class GatheringRepositoryImplTest extends RepositoryTest {
                                     .orElseThrow()
                                     .isRecordingExtended())
                     .isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("findAllUnsettledClosingBetween 메서드는")
+    class FindAllUnsettledClosingBetween {
+
+        private static final LocalDateTime FROM = LocalDateTime.of(2026, 12, 5, 12, 0);
+        private static final LocalDateTime TO = FROM.plusHours(24);
+
+        @Test
+        @DisplayName("마감 시각이 시작 뒤이고 끝 이하인 모임만 반환한다")
+        void shouldReturnGatheringsClosingInRange() {
+            // given
+            Long closingAtFrom = saveOpenedAt(FROM.minusHours(48));
+            Long closingJustAfterFrom = saveOpenedAt(FROM.minusHours(48).plusSeconds(1));
+            Long closingAtTo = saveOpenedAt(TO.minusHours(48));
+            Long closingJustAfterTo = saveOpenedAt(TO.minusHours(48).plusSeconds(1));
+
+            // when
+            List<ClosingGathering> results =
+                    gatheringRepository.findAllUnsettledClosingBetween(FROM, TO);
+
+            // then
+            assertThat(results)
+                    .extracting(ClosingGathering::gatheringId)
+                    .contains(closingJustAfterFrom, closingAtTo)
+                    .doesNotContain(closingAtFrom, closingJustAfterTo);
+        }
+
+        @Test
+        @DisplayName("연장한 모임은 연장한 마감 시각으로 고른다")
+        void shouldUseExtendedClosingTime() {
+            // given
+            Long extendedInRange = saveOpenedAt(TO.minusHours(96));
+            Long extendedLater = saveOpenedAt(TO.minusHours(48));
+            gatheringRepository.markRecordingExtended(extendedInRange);
+            gatheringRepository.markRecordingExtended(extendedLater);
+
+            // when
+            List<ClosingGathering> results =
+                    gatheringRepository.findAllUnsettledClosingBetween(FROM, TO);
+
+            // then
+            assertThat(results)
+                    .extracting(ClosingGathering::gatheringId)
+                    .contains(extendedInRange)
+                    .doesNotContain(extendedLater);
+        }
+
+        @Test
+        @DisplayName("참여자가 2명 미만이거나 취소하지 않은 정산 건이 있는 모임은 제외한다")
+        void shouldExcludeUnsettleableAndSettledGatherings() {
+            // given
+            Long alone = save(TO.minusHours(48), List.of(ParticipantFixture.KIM.create())).getId();
+            Gathering settled = save(TO.minusHours(48), twoParticipants());
+            Gathering cancelled = save(TO.minusHours(48), twoParticipants());
+            insertSettlement(settled, null);
+            insertSettlement(cancelled, FROM);
+
+            // when
+            List<ClosingGathering> results =
+                    gatheringRepository.findAllUnsettledClosingBetween(FROM, TO);
+
+            // then
+            assertThat(results)
+                    .extracting(ClosingGathering::gatheringId)
+                    .contains(cancelled.getId())
+                    .doesNotContain(alone, settled.getId());
+        }
+
+        private Long saveOpenedAt(LocalDateTime openedAt) {
+            return save(openedAt, twoParticipants()).getId();
+        }
+
+        private List<Participant> twoParticipants() {
+            return List.of(ParticipantFixture.KIM.create(), ParticipantFixture.LEE.create());
+        }
+
+        private Gathering save(LocalDateTime openedAt, List<Participant> participants) {
+            return gatheringRepository.save(
+                    GatheringFixture.FRIDAY_DINNER.createWithRounds(
+                            null, openedAt, participants, List.of(GatheringRound.first())));
+        }
+
+        private void insertSettlement(Gathering gathering, LocalDateTime cancelledAt) {
+            entityManager.flush();
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO settlement
+                        (gathering_id, round_id, payer_participant_id, total_amount,
+                         recorded_at, cancelled_at, version)
+                    VALUES (?, ?, ?, 1000, ?, ?, 0)
+                    """,
+                    gathering.getId(),
+                    gathering.getRounds().getFirst().getId(),
+                    gathering.getParticipants().getFirst().getId(),
+                    FROM,
+                    cancelledAt);
         }
     }
 

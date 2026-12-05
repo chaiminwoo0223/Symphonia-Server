@@ -2,6 +2,7 @@ package com.symphonia.gathering.domain.repository;
 
 import com.symphonia.gathering.domain.entity.Gathering;
 import com.symphonia.gathering.domain.entity.Participant;
+import com.symphonia.gathering.domain.vo.ClosingGathering;
 import com.symphonia.gathering.domain.vo.HostedGathering;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +39,9 @@ public interface GatheringRepository {
 
     // 참여자를 복호화하지 않고 모임장이 목록에서 보는 값만 읽는다. 모임 id가 큰 순서로 돌려준다.
     List<HostedGathering> findAllHostedByIds(List<Long> gatheringIds);
+
+    // 기록 마감 시각이 from 뒤이고 to 이하이며, 참여자가 정산할 수 있는 수 이상이고 취소하지 않은 정산 건이 없는 모임을 읽는다.
+    List<ClosingGathering> findAllUnsettledClosingBetween(LocalDateTime from, LocalDateTime to);
 
     // 모임 이름을 바꾼다. 모임을 저장할 때는 이름을 바꾸지 않으므로 이 메서드로만 바꾼다.
     // 부르는 쪽이 트랜잭션을 열어 둔 상태여야 한다.
