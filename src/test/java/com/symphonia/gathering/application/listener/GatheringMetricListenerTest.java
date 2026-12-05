@@ -69,7 +69,7 @@ class GatheringMetricListenerTest extends UnitTest {
         @DisplayName("보냄 이벤트를 받으면 \"보냈어요\" 요청을 기록한다")
         void shouldRecordSharesSentWhenSharesSentEventReceived() {
             // given
-            SharesSentEvent event = new SharesSentEvent();
+            SharesSentEvent event = new SharesSentEvent(1L, "금요일 저녁", 1L, false);
 
             // when
             gatheringMetricListener.handle(event);

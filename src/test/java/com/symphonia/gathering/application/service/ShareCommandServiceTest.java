@@ -240,7 +240,53 @@ class ShareCommandServiceTest extends UnitTest {
                         .extracting(
                                 settlement -> settlement.getShareOf(LEE_ID).getStatusChangedAt())
                         .containsOnly(NOW);
-                then(eventPublisher).should().publishEvent(new SharesSentEvent());
+                then(eventPublisher)
+                        .should()
+                        .publishEvent(
+                                new SharesSentEvent(
+                                        GATHERING_ID,
+                                        gathering().getName(),
+                                        gathering().getHostMemberId(),
+                                        false));
+            }
+        }
+
+        @Nested
+        @DisplayName("모임장이 결제자인 경우")
+        class WhenPayerIsHost {
+
+            @Test
+            @DisplayName("모임장에게 낸 것으로 표시한 이벤트를 발행한다")
+            void shouldPublishEventPaidToHost() {
+                // given
+                givenParticipant(LEE_ID);
+                givenSharedSettlements(
+                        SettlementFixture.DINNER.createWithId(
+                                SETTLEMENT_ID, GATHERING_ID, ROUND_ID, PAYER_ID, PARTICIPANT_IDS));
+                given(gatheringRepository.findByParticipantIdForUpdate(LEE_ID))
+                        .willReturn(
+                                Optional.of(
+                                        GatheringFixture.FRIDAY_DINNER.createWithHostParticipant(
+                                                GATHERING_ID,
+                                                OPENED_AT,
+                                                gathering().getParticipants(),
+                                                gathering().getRounds(),
+                                                PAYER_ID)));
+                givenSaveReturnsSettlement();
+                MarkSharesSentCommand command = command(Map.of(SETTLEMENT_ID, 3_333L));
+
+                // when
+                shareCommandService.markSent(command);
+
+                // then
+                then(eventPublisher)
+                        .should()
+                        .publishEvent(
+                                new SharesSentEvent(
+                                        GATHERING_ID,
+                                        gathering().getName(),
+                                        gathering().getHostMemberId(),
+                                        true));
             }
         }
 

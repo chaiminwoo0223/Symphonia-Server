@@ -69,7 +69,11 @@ public class ShareCommandService
 
         unpaidSettlements.stream()
                 .findAny()
-                .ifPresent(_ -> eventPublisher.publishEvent(new SharesSentEvent()));
+                .ifPresent(
+                        _ ->
+                                eventPublisher.publishEvent(
+                                        SharesSentEvent.of(
+                                                gathering, command.payerParticipantId())));
 
         return PayerSharesResult.of(
                 gathering.getParticipant(command.payerParticipantId()),
