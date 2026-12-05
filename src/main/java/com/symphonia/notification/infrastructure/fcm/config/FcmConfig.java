@@ -29,6 +29,7 @@ public class FcmConfig {
             "https://fcm.googleapis.com/v1/projects/%s/messages:send";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(5);
 
     public static RestClient fcmRestClient(Duration connectTimeout, Duration readTimeout) {
         JdkClientHttpRequestFactory requestFactory =
@@ -46,13 +47,14 @@ public class FcmConfig {
         return new FcmPushClient(
                 fcmRestClient(CONNECT_TIMEOUT, READ_TIMEOUT),
                 credentials.createScoped(SCOPE),
-                SEND_URI.formatted(credentials.getProjectId()));
+                SEND_URI.formatted(credentials.getProjectId()),
+                TOKEN_TIMEOUT);
     }
 
     private ServiceAccountCredentials load(String serviceAccount) {
         try {
             return ServiceAccountCredentials.fromStream(
-                    new ByteArrayInputStream(Base64.getDecoder().decode(serviceAccount)));
+                    new ByteArrayInputStream(Base64.getMimeDecoder().decode(serviceAccount)));
         } catch (IOException | IllegalArgumentException e) {
             throw new FcmCredentialsLoadFailedException();
         }

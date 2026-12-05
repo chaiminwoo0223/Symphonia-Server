@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.symphonia.RepositoryTest;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +21,7 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
     private static final Long OTHER_MEMBER_ID = 2L;
     private static final String DEVICE_TOKEN = "device-token";
     private static final String OTHER_DEVICE_TOKEN = "other-device-token";
+    private static final LocalDateTime REGISTERED_AT = LocalDateTime.of(2026, 12, 6, 12, 0);
 
     @Autowired private DeviceTokenRepositoryImpl deviceTokenRepository;
     @Autowired private DeviceTokenJpaRepository deviceTokenJpaRepository;
@@ -32,15 +34,39 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
         @DisplayName("다른 회원이 같은 토큰을 저장하면 소유 회원을 바꾼다")
         void shouldReplaceOwnerWhenTokenAlreadyExists() {
             // given
-            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
 
             // when
-            deviceTokenRepository.save(DEVICE_TOKEN, OTHER_MEMBER_ID);
+            deviceTokenRepository.save(DEVICE_TOKEN, OTHER_MEMBER_ID, REGISTERED_AT);
 
             // then
             assertThat(deviceTokenJpaRepository.findAll())
                     .extracting(DeviceTokenJpaEntity::getToken, DeviceTokenJpaEntity::getMemberId)
                     .containsExactly(tuple(DEVICE_TOKEN, OTHER_MEMBER_ID));
+        }
+    }
+
+    @Nested
+    @DisplayName("deleteAllExceptRecent 메서드는")
+    class DeleteAllExceptRecent {
+
+        @Test
+        @DisplayName("그 회원의 토큰만 최근에 등록한 순서로 남긴다")
+        void shouldKeepOnlyRecentTokensOfMember() {
+            // given
+            deviceTokenRepository.save("old", MEMBER_ID, REGISTERED_AT);
+            deviceTokenRepository.save("middle", MEMBER_ID, REGISTERED_AT.plusSeconds(1));
+            deviceTokenRepository.save("new", MEMBER_ID, REGISTERED_AT.plusSeconds(2));
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, OTHER_MEMBER_ID, REGISTERED_AT);
+            deviceTokenRepository.save("old", MEMBER_ID, REGISTERED_AT.plusSeconds(3));
+
+            // when
+            deviceTokenRepository.deleteAllExceptRecent(MEMBER_ID, 2);
+
+            // then
+            assertThat(deviceTokenJpaRepository.findAll())
+                    .extracting(DeviceTokenJpaEntity::getToken)
+                    .containsExactlyInAnyOrder("old", "new", OTHER_DEVICE_TOKEN);
         }
     }
 
@@ -52,8 +78,8 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
         @DisplayName("그 회원의 토큰만 반환한다")
         void shouldReturnOnlyTokensOfMember() {
             // given
-            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
-            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, OTHER_MEMBER_ID);
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, OTHER_MEMBER_ID, REGISTERED_AT);
 
             // when
             List<String> result = deviceTokenRepository.findAllByMemberId(MEMBER_ID);
@@ -71,8 +97,8 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
         @DisplayName("토큰이 있는 회원만 한 번씩 반환한다")
         void shouldReturnOnlyMembersHavingToken() {
             // given
-            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
-            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, MEMBER_ID);
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
 
             // when
             Set<Long> result =
@@ -102,8 +128,8 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
         @DisplayName("지정한 토큰만 지운다")
         void shouldDeleteOnlyGivenToken() {
             // given
-            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
-            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, MEMBER_ID);
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
 
             // when
             deviceTokenRepository.delete(DEVICE_TOKEN);
@@ -123,8 +149,8 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
         @DisplayName("그 회원의 토큰만 모두 지운다")
         void shouldDeleteOnlyTokensOfMember() {
             // given
-            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
-            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, OTHER_MEMBER_ID);
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, OTHER_MEMBER_ID, REGISTERED_AT);
 
             // when
             deviceTokenRepository.deleteAllByMemberId(MEMBER_ID);

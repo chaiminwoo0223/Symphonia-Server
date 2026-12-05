@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,4 +19,7 @@ public class DeviceTokenJpaEntity {
 
     @Column(nullable = false)
     private Long memberId;
+
+    @Column(nullable = false)
+    private LocalDateTime registeredAt;
 }
