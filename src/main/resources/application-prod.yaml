@@ -20,6 +20,11 @@ logging:
   level:
     com.symphonia: info
 
+# 알림이 조용히 사라지지 않도록 항상 실제로 발송한다. FCM_SERVICE_ACCOUNT가 없으면 기동하지 않는다.
+notification:
+  fcm:
+    enabled: true
+
 # prod에서는 API 명세와 Swagger UI를 만들지 않는다. SwaggerSecurityConfig도 이 값이 false이면 빠져 명세 경로가 열리지 않는다.
 springdoc:
   api-docs:

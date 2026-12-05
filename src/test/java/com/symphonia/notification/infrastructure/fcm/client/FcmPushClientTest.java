@@ -3,6 +3,7 @@ package com.symphonia.notification.infrastructure.fcm.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -62,6 +63,7 @@ class FcmPushClientTest extends UnitTest {
                     .expect(requestTo(SEND_URI))
                     .andExpect(method(HttpMethod.POST))
                     .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer access-token"))
+                    .andExpect(jsonPath("$.message.android.ttl").doesNotExist())
                     .andExpect(
                             content()
                                     .json(
@@ -81,6 +83,24 @@ class FcmPushClientTest extends UnitTest {
 
             // then
             assertThat(result).isEqualTo(PushResult.DELIVERED);
+            mockServer.verify();
+        }
+
+        @Test
+        @DisplayName("마감 임박 알림은 유효 시간을 12시간으로 보낸다")
+        void shouldSendClosingReminderWithTimeToLive() {
+            // given
+            mockServer
+                    .expect(requestTo(SEND_URI))
+                    .andExpect(jsonPath("$.message.android.ttl").value("43200s"))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+            PushMessage reminder =
+                    new PushMessage(NotificationType.RECORDING_CLOSES_IN_24_HOURS, 10L, "금요일 저녁");
+
+            // when
+            fcmPushClient.send(DEVICE_TOKEN, reminder);
+
+            // then
             mockServer.verify();
         }
 
