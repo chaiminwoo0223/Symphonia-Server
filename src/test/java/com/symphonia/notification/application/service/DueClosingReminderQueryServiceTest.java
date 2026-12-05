@@ -105,6 +105,30 @@ class DueClosingReminderQueryServiceTest extends UnitTest {
         }
 
         @Test
+        @DisplayName("24시간 알림을 선점했어도 마감이 12시간 이하로 남으면 12시간 알림을 반환한다")
+        void shouldReturnLastReminderWhenFirstReminderClaimed() {
+            // given
+            LocalDateTime closesAt = NOW.plusHours(12);
+            givenGatherings(gathering(10L, HOST_ID, closesAt));
+            givenReachableHost();
+            given(closingReminderRepository.findAllByGatheringIds(anyList()))
+                    .willReturn(
+                            Set.of(
+                                    new ClosingReminderKey(
+                                            10L,
+                                            closesAt,
+                                            NotificationType.RECORDING_CLOSES_IN_24_HOURS)));
+
+            // when
+            ClosingRemindersResult result = service.getDue();
+
+            // then
+            assertThat(result.reminders())
+                    .extracting(ClosingRemindersResult.Reminder::type)
+                    .containsExactly(NotificationType.RECORDING_CLOSES_IN_12_HOURS);
+        }
+
+        @Test
         @DisplayName("보낼 수 없는 모임을 거른 뒤에 한 주기의 건수를 50건으로 제한한다")
         void shouldLimitAfterFiltering() {
             // given
