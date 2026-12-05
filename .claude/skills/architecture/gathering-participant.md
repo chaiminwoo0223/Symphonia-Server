@@ -65,3 +65,4 @@
 - 모임을 만든 회원은 `POST /gatherings/{gatheringId}/participants`로 JWT 인증해 참여 QR 없이 참여자가 된다. 이름, 휴대폰, 동의 여부, 기록 화면의 `consentVersion`을 보내고, 201과 함께 개인 링크 토큰을 한 번 돌려준다.
 - 참여 기간, 동의, 휴대폰 중복, 인원 상한 검증은 QR 참여와 같다. 파기 시각이 지난 모임은 404(`GATHERING_NOT_FOUND`), 모임을 만든 회원이 아니면 403(`NOT_GATHERING_HOST`)이다. 이미 다른 참여자가 쓰는 휴대폰은 409(`PARTICIPANT_PHONE_NUMBER_ALREADY_USED`)다.
 - 참여자가 된 모임장이 다른 결제자의 정산 건 인원에 들어가면 이름, 전체 휴대폰, 분담 금액이 그 결제자의 수금 화면에 보인다. 직접 참여하지 않으면 정산 건 인원이나 결제자가 될 수 없다.
+- 모임장이 직접 참여하면 참여자 id를 `gathering.host_participant_id`에 저장하고 다시 직접 참여하면 마지막 참여자로 바꾼다. 그 참여자를 제거하거나 철회하면 비운다. 모임 저장은 이 컬럼을 바꾸지 않고, FK는 걸지 않는다.
