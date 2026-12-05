@@ -5,14 +5,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.after;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import com.symphonia.IntegrationTest;
 import com.symphonia.gathering.application.event.SharesSentEvent;
 import com.symphonia.notification.domain.client.PushClient;
 import com.symphonia.notification.domain.vo.PushResult;
-import java.util.concurrent.atomic.AtomicReference;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,10 +60,10 @@ class NotificationSharesSentIntegrationTest extends IntegrationTest {
         @DisplayName("모임장이 결제자면 알림 전용 스레드에서 보낸다")
         void shouldSendOnNotificationThreadWhenPaidToHost() {
             // given
-            AtomicReference<String> sendingThread = new AtomicReference<>();
+            CompletableFuture<String> sendingThread = new CompletableFuture<>();
             willAnswer(
                             _ -> {
-                                sendingThread.set(Thread.currentThread().getName());
+                                sendingThread.complete(Thread.currentThread().getName());
 
                                 return PushResult.DELIVERED;
                             })
@@ -73,8 +74,9 @@ class NotificationSharesSentIntegrationTest extends IntegrationTest {
             publishCommitted(new SharesSentEvent(10L, "금요일 저녁", HOST_MEMBER_ID, true));
 
             // then
-            verify(pushClient, timeout(5_000)).send(eq(DEVICE_TOKEN), any());
-            assertThat(sendingThread.get()).startsWith("notification-");
+            assertThat(sendingThread)
+                    .succeedsWithin(Duration.ofSeconds(5), InstanceOfAssertFactories.STRING)
+                    .startsWith("notification-");
         }
 
         @Test
