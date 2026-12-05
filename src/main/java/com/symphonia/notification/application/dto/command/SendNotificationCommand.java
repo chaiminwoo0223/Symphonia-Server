@@ -4,13 +4,18 @@ import com.symphonia.gathering.application.event.SharesSentEvent;
 import com.symphonia.notification.domain.vo.NotificationType;
 
 public record SendNotificationCommand(
-        Long memberId, NotificationType type, Long gatheringId, String gatheringName) {
+        Long memberId,
+        NotificationType type,
+        Long gatheringId,
+        String gatheringName,
+        boolean recordingExtended) {
     public static SendNotificationCommand closingReminder(SendClosingReminderCommand command) {
         return new SendNotificationCommand(
                 command.hostMemberId(),
                 command.type(),
                 command.gatheringId(),
-                command.gatheringName());
+                command.gatheringName(),
+                command.recordingExtended());
     }
 
     public static SendNotificationCommand sharesSent(SharesSentEvent event) {
@@ -18,6 +23,7 @@ public record SendNotificationCommand(
                 event.hostMemberId(),
                 NotificationType.SHARES_SENT,
                 event.gatheringId(),
-                event.gatheringName());
+                event.gatheringName(),
+                false);
     }
 }

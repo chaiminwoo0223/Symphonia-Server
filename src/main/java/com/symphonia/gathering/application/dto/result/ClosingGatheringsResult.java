@@ -11,13 +11,18 @@ public record ClosingGatheringsResult(List<Gathering> gatherings) {
     }
 
     public record Gathering(
-            Long gatheringId, Long hostMemberId, String name, LocalDateTime recordingClosesAt) {
+            Long gatheringId,
+            Long hostMemberId,
+            String name,
+            LocalDateTime recordingClosesAt,
+            boolean recordingExtended) {
         private static Gathering from(ClosingGathering closingGathering) {
             return new Gathering(
                     closingGathering.gatheringId(),
                     closingGathering.hostMemberId(),
                     closingGathering.name(),
-                    closingGathering.getRecordingClosesAt());
+                    closingGathering.getRecordingClosesAt(),
+                    closingGathering.recordingExtended());
         }
     }
 }

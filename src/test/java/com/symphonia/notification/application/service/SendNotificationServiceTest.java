@@ -30,9 +30,9 @@ class SendNotificationServiceTest extends UnitTest {
     private static final String GATHERING_NAME = "금요일 저녁";
     private static final SendNotificationCommand COMMAND =
             new SendNotificationCommand(
-                    MEMBER_ID, NotificationType.SHARES_SENT, GATHERING_ID, GATHERING_NAME);
+                    MEMBER_ID, NotificationType.SHARES_SENT, GATHERING_ID, GATHERING_NAME, false);
     private static final PushMessage MESSAGE =
-            new PushMessage(NotificationType.SHARES_SENT, GATHERING_ID, GATHERING_NAME);
+            new PushMessage(NotificationType.SHARES_SENT, GATHERING_ID, GATHERING_NAME, false);
 
     @InjectMocks private SendNotificationService sendNotificationService;
 

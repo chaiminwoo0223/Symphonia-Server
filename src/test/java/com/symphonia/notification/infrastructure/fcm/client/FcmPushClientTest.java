@@ -37,7 +37,7 @@ class FcmPushClientTest extends UnitTest {
     private static final String SEND_URI = "https://fcm.test/v1/projects/test/messages:send";
     private static final String DEVICE_TOKEN = "device-token";
     private static final PushMessage MESSAGE =
-            new PushMessage(NotificationType.SHARES_SENT, 10L, "금요일 저녁");
+            new PushMessage(NotificationType.SHARES_SENT, 10L, "금요일 저녁", false);
     private static final GoogleCredentials CREDENTIALS =
             GoogleCredentials.create(new AccessToken("access-token", null));
 
@@ -87,15 +87,37 @@ class FcmPushClientTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("마감 임박 알림은 유효 시간을 12시간으로 보낸다")
+        @DisplayName("마감 임박 알림은 연장을 안내하는 문구와 12시간의 유효 시간으로 보낸다")
         void shouldSendClosingReminderWithTimeToLive() {
             // given
             mockServer
                     .expect(requestTo(SEND_URI))
                     .andExpect(jsonPath("$.message.android.ttl").value("43200s"))
+                    .andExpect(
+                            jsonPath("$.message.notification.body").value("정산을 기록하거나 기간을 연장해 주세요"))
                     .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
             PushMessage reminder =
-                    new PushMessage(NotificationType.RECORDING_CLOSES_IN_24_HOURS, 10L, "금요일 저녁");
+                    new PushMessage(
+                            NotificationType.RECORDING_CLOSES_IN_24_HOURS, 10L, "금요일 저녁", false);
+
+            // when
+            fcmPushClient.send(DEVICE_TOKEN, reminder);
+
+            // then
+            mockServer.verify();
+        }
+
+        @Test
+        @DisplayName("이미 연장한 모임의 마감 임박 알림에는 연장을 안내하지 않는다")
+        void shouldNotSuggestExtensionWhenAlreadyExtended() {
+            // given
+            mockServer
+                    .expect(requestTo(SEND_URI))
+                    .andExpect(jsonPath("$.message.notification.body").value("정산을 기록해 주세요"))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+            PushMessage reminder =
+                    new PushMessage(
+                            NotificationType.RECORDING_CLOSES_IN_12_HOURS, 10L, "금요일 저녁", true);
 
             // when
             fcmPushClient.send(DEVICE_TOKEN, reminder);

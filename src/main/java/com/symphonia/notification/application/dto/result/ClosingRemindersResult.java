@@ -15,6 +15,7 @@ public record ClosingRemindersResult(List<Reminder> reminders) {
             Long gatheringId,
             String gatheringName,
             LocalDateTime recordingClosesAt,
+            boolean recordingExtended,
             NotificationType type) {
         public static Reminder of(
                 ClosingGatheringsResult.Gathering gathering, NotificationType type) {
@@ -23,6 +24,7 @@ public record ClosingRemindersResult(List<Reminder> reminders) {
                     gathering.gatheringId(),
                     gathering.name(),
                     gathering.recordingClosesAt(),
+                    gathering.recordingExtended(),
                     type);
         }
     }

@@ -38,7 +38,7 @@ class NotificationSharesSentEventListenerTest extends UnitTest {
                     .should()
                     .send(
                             new SendNotificationCommand(
-                                    1L, NotificationType.SHARES_SENT, 10L, "금요일 저녁"));
+                                    1L, NotificationType.SHARES_SENT, 10L, "금요일 저녁", false));
         }
     }
 }
