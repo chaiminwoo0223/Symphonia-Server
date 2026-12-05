@@ -90,6 +90,7 @@ public class JoinGatheringCommandService
                         command.consentAgreed(),
                         command.consentVersion(),
                         false);
+        gatheringRepository.markHostParticipant(command.gatheringId(), participant.getId());
 
         eventPublisher.publishEvent(ParticipantJoinedEvent.byHost());
 

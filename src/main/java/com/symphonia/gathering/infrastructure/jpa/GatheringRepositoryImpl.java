@@ -152,6 +152,16 @@ public class GatheringRepositoryImpl implements GatheringRepository {
     }
 
     @Override
+    public void markHostParticipant(Long gatheringId, Long participantId) {
+        gatheringJpaRepository.updateHostParticipantId(gatheringId, participantId);
+    }
+
+    @Override
+    public void clearHostParticipant(Long gatheringId, Long participantId) {
+        gatheringJpaRepository.clearHostParticipantId(gatheringId, participantId);
+    }
+
+    @Override
     public void updateParticipant(Long gatheringId, Participant participant) {
         GatheringDataKey dataKey = gatheringDataKeyLoader.load(gatheringId);
         String phoneNumber = participant.getPhoneNumber().value();

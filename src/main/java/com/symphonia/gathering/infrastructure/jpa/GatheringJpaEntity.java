@@ -31,6 +31,11 @@ public class GatheringJpaEntity extends BaseTimeEntity {
     @Column(nullable = false)
     private Long hostMemberId;
 
+    // 참여나 차수 추가로 모임을 저장할 때 메모리에 있던 옛 값으로 되돌리지 않도록 저장으로는 바꾸지 않는다.
+    // GatheringJpaRepository.updateHostParticipantId와 clearHostParticipantId로만 바꾼다.
+    @Column(updatable = false)
+    private Long hostParticipantId;
+
     // 참여나 차수 추가로 모임을 저장할 때 메모리에 있던 옛 이름으로 되돌리지 않도록 저장으로는 바꾸지 않는다.
     // 이름은 GatheringJpaRepository.updateName으로만 바꾼다.
     @Column(nullable = false, updatable = false)
@@ -51,6 +56,7 @@ public class GatheringJpaEntity extends BaseTimeEntity {
         return GatheringJpaEntity.builder()
                 .id(gathering.getId())
                 .hostMemberId(gathering.getHostMemberId())
+                .hostParticipantId(gathering.getHostParticipantId())
                 .name(gathering.getName())
                 .clientRequestId(gathering.getClientRequestId())
                 .openedAt(gathering.getOpenedAt())
@@ -63,6 +69,7 @@ public class GatheringJpaEntity extends BaseTimeEntity {
         return Gathering.builder()
                 .id(id)
                 .hostMemberId(hostMemberId)
+                .hostParticipantId(hostParticipantId)
                 .name(name)
                 .clientRequestId(clientRequestId)
                 .openedAt(openedAt)

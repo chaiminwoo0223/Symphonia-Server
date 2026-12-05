@@ -23,6 +23,8 @@ import lombok.NoArgsConstructor;
 public class Gathering {
     private Long id;
     private Long hostMemberId;
+    // 모임장이 직접 참여한 참여자의 id다. 직접 참여하지 않았거나 그 참여자를 제거하면 null이다.
+    private Long hostParticipantId;
     private String name;
     // 모임 열기 요청을 다시 보냈는지 가리는 클라이언트의 요청 id다. 이 값이 생기기 전에 연 모임은 null이다.
     private UUID clientRequestId;
