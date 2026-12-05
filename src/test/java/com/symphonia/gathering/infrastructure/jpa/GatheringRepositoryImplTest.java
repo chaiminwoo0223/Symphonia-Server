@@ -439,13 +439,15 @@ class GatheringRepositoryImplTest extends RepositoryTest {
         }
 
         @Test
-        @DisplayName("연장한 모임은 연장한 마감 시각으로 고른다")
+        @DisplayName("연장한 모임은 연장한 마감 시각이 시작 뒤이고 끝 이하일 때만 반환한다")
         void shouldUseExtendedClosingTime() {
             // given
-            Long extendedInRange = saveOpenedAt(TO.minusHours(96));
-            Long extendedLater = saveOpenedAt(TO.minusHours(48));
-            gatheringRepository.markRecordingExtended(extendedInRange);
-            gatheringRepository.markRecordingExtended(extendedLater);
+            Long closingAtFrom = saveOpenedAt(FROM.minusHours(96));
+            Long closingJustAfterFrom = saveOpenedAt(FROM.minusHours(96).plusSeconds(1));
+            Long closingAtTo = saveOpenedAt(TO.minusHours(96));
+            Long closingJustAfterTo = saveOpenedAt(TO.minusHours(96).plusSeconds(1));
+            List.of(closingAtFrom, closingJustAfterFrom, closingAtTo, closingJustAfterTo)
+                    .forEach(gatheringRepository::markRecordingExtended);
 
             // when
             List<ClosingGathering> results =
@@ -454,8 +456,8 @@ class GatheringRepositoryImplTest extends RepositoryTest {
             // then
             assertThat(results)
                     .extracting(ClosingGathering::gatheringId)
-                    .contains(extendedInRange)
-                    .doesNotContain(extendedLater);
+                    .contains(closingJustAfterFrom, closingAtTo)
+                    .doesNotContain(closingAtFrom, closingJustAfterTo);
         }
 
         @Test
@@ -524,12 +526,13 @@ class GatheringRepositoryImplTest extends RepositoryTest {
                                     List.of(ParticipantFixture.KIM.create())));
             Long participantId = staleGathering.getParticipants().getFirst().getId();
             clearPersistenceContext();
+            gatheringRepository.markHostParticipant(staleGathering.getId(), participantId);
+            clearPersistenceContext();
 
             // when
-            gatheringRepository.markHostParticipant(staleGathering.getId(), participantId);
+            gatheringRepository.save(staleGathering);
 
             // then
-            gatheringRepository.save(staleGathering);
             clearPersistenceContext();
             assertThat(findHostParticipantId(staleGathering.getId())).isEqualTo(participantId);
         }
@@ -1420,11 +1423,11 @@ class GatheringRepositoryImplTest extends RepositoryTest {
         }
     }
 
-    // 1차 캐시를 비워 다음 조회가 DB의 암호문을 다시 읽고 복호화하게 한다.
     private Long findHostParticipantId(Long gatheringId) {
         return gatheringRepository.findById(gatheringId).orElseThrow().getHostParticipantId();
     }
 
+    // 1차 캐시를 비워 다음 조회가 DB의 암호문을 다시 읽고 복호화하게 한다.
     private void clearPersistenceContext() {
         entityManager.flush();
         entityManager.clear();

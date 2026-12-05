@@ -82,6 +82,16 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
             // then
             assertThat(result).containsExactly(MEMBER_ID);
         }
+
+        @Test
+        @DisplayName("회원이 없으면 빈 집합을 반환한다")
+        void shouldReturnEmptyWhenNoMemberIds() {
+            // when
+            Set<Long> result = deviceTokenRepository.findMemberIdsHavingToken(List.of());
+
+            // then
+            assertThat(result).isEmpty();
+        }
     }
 
     @Nested

@@ -7,6 +7,7 @@ import com.symphonia.notification.domain.vo.ClosingReminderKey;
 import com.symphonia.notification.domain.vo.NotificationType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -83,8 +84,8 @@ class ClosingReminderRepositoryImplTest extends RepositoryTest {
     class Release {
 
         @Test
-        @DisplayName("선점을 지워 다시 선점할 수 있게 한다")
-        void shouldAllowClaimAgain() {
+        @DisplayName("선점한 행을 지운다")
+        void shouldDeleteClaimedRow() {
             // given
             closingReminderRepository.claimIfAbsent(KEY, CLAIMED_AT);
 
@@ -92,7 +93,23 @@ class ClosingReminderRepositoryImplTest extends RepositoryTest {
             closingReminderRepository.release(KEY);
 
             // then
-            assertThat(closingReminderRepository.claimIfAbsent(KEY, CLAIMED_AT)).isTrue();
+            assertThat(closingReminderJpaRepository.findAll()).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("findAllByGatheringIds 메서드는")
+    class FindAllByGatheringIds {
+
+        @Test
+        @DisplayName("모임이 없으면 빈 집합을 반환한다")
+        void shouldReturnEmptyWhenNoGatheringIds() {
+            // when
+            Set<ClosingReminderKey> result =
+                    closingReminderRepository.findAllByGatheringIds(List.of());
+
+            // then
+            assertThat(result).isEmpty();
         }
     }
 

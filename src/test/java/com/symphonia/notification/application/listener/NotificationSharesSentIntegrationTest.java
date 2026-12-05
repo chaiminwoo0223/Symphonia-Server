@@ -51,8 +51,8 @@ class NotificationSharesSentIntegrationTest extends IntegrationTest {
     }
 
     @Nested
-    @DisplayName("보냄 이벤트가 커밋되면")
-    class WhenCommitted {
+    @DisplayName("handle 메서드는 보냄 이벤트가 커밋되면")
+    class Handle {
 
         @Test
         @Transactional(propagation = Propagation.NOT_SUPPORTED)

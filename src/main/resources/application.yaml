@@ -85,7 +85,7 @@ gathering:
   purge:
     interval: 1h
 
-# FCM_ENABLED가 true가 아니면 알림을 보내지 않고 로그만 남긴다. true인데 서비스 계정 키를 읽지 못하면 기동하지 않는다.
+# FCM_ENABLED가 false이거나 없으면 알림을 보내지 않고 로그만 남긴다. 빈 값이나 다른 값은 넣지 않는다. true인데 서비스 계정 키를 읽지 못하면 기동하지 않는다.
 # FCM_SERVICE_ACCOUNT는 서비스 계정 키 JSON 파일을 base64로 인코딩한 값이다.
 # closing-reminder.interval은 기록 마감 임박 알림의 대상을 찾는 주기다.
 notification:
