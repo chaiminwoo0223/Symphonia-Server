@@ -94,6 +94,7 @@ public class PurgeGatheringService implements PurgeGatheringUseCase {
         gatheringJoinTokenRepository.deleteAllByGatheringId(gatheringId);
         boolean pairingDeleted = gatheringPairingRepository.deleteByGatheringId(gatheringId);
         gatheringRepository.delete(gatheringId);
+
         eventPublisher.publishEvent(new GatheringPurgedEvent(gatheringId));
 
         return pairingDeleted;

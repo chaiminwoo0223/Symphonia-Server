@@ -18,7 +18,6 @@ public record SplitMethod(
         Long payerParticipantId,
         List<Long> participantIds,
         Map<Long, Long> fixedAmounts) {
-
     public SplitMethod {
         participantIds = List.copyOf(participantIds);
         fixedAmounts = Map.copyOf(fixedAmounts);
