@@ -45,7 +45,7 @@ class MemberDeletedEventListenerTest extends UnitTest {
             // then
             then(blockWithdrawnMemberUseCase).should().block(String.valueOf(MEMBER_ID));
             then(forceRevokeUseCase).should().forceRevoke(String.valueOf(MEMBER_ID));
-            then(logoutUseCase).should().logout(LogoutCommand.of(null, ACCESS_TOKEN, IP));
+            then(logoutUseCase).should().logout(LogoutCommand.of(null, ACCESS_TOKEN, null, IP));
         }
     }
 }

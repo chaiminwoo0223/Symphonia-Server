@@ -45,7 +45,8 @@ public interface AuthApi {
             summary = "로그아웃",
             description =
                     "리프레시 토큰으로 이 기기의 세션을 끊고, 유효한 액세스 토큰이 있으면 함께 무효화합니다."
-                            + " 토큰이 없거나 만료돼도 204를 반환합니다.")
+                            + " 토큰이 없거나 만료돼도 204를 반환합니다."
+                            + " 기기 토큰을 보내면 그 기기로는 알림을 보내지 않습니다.")
     ResponseEntity<StandardResponse<Void>> logout(
             @Valid @RequestBody(required = false) @Nullable LogoutRequest request,
             @Nullable Authentication authentication,
