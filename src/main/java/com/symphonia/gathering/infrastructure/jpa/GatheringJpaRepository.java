@@ -77,6 +77,19 @@ public interface GatheringJpaRepository extends JpaRepository<GatheringJpaEntity
     void markRecordingExtended(@Param("id") Long id);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "UPDATE GatheringJpaEntity gathering SET gathering.hostParticipantId = :participantId"
+                    + " WHERE gathering.id = :id")
+    void updateHostParticipantId(@Param("id") Long id, @Param("participantId") Long participantId);
+
+    // 지우는 참여자가 모임장일 때만 비운다.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "UPDATE GatheringJpaEntity gathering SET gathering.hostParticipantId = NULL"
+                    + " WHERE gathering.id = :id AND gathering.hostParticipantId = :participantId")
+    void clearHostParticipantId(@Param("id") Long id, @Param("participantId") Long participantId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM GatheringJpaEntity gathering WHERE gathering.id = :id")
     void deleteGathering(@Param("id") Long id);
 }

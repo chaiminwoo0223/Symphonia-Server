@@ -411,6 +411,81 @@ class GatheringRepositoryImplTest extends RepositoryTest {
     }
 
     @Nested
+    @DisplayName("markHostParticipant 메서드는")
+    class MarkHostParticipant {
+
+        @Test
+        @DisplayName("표시하기 전에 읽은 모임을 다시 저장해도 모임장의 참여자를 유지한다")
+        void shouldKeepHostParticipantWhenStaleGatheringIsSaved() {
+            // given
+            Gathering staleGathering =
+                    gatheringRepository.save(
+                            GatheringFixture.FRIDAY_DINNER.createWithParticipants(
+                                    List.of(ParticipantFixture.KIM.create())));
+            Long participantId = staleGathering.getParticipants().getFirst().getId();
+            clearPersistenceContext();
+
+            // when
+            gatheringRepository.markHostParticipant(staleGathering.getId(), participantId);
+
+            // then
+            gatheringRepository.save(staleGathering);
+            clearPersistenceContext();
+            assertThat(findHostParticipantId(staleGathering.getId())).isEqualTo(participantId);
+        }
+    }
+
+    @Nested
+    @DisplayName("clearHostParticipant 메서드는")
+    class ClearHostParticipant {
+
+        @Test
+        @DisplayName("모임장의 참여자면 비운다")
+        void shouldClearWhenParticipantIsHost() {
+            // given
+            Gathering gathering = saveWithHostParticipant();
+            Long hostParticipantId = gathering.getParticipants().getFirst().getId();
+
+            // when
+            gatheringRepository.clearHostParticipant(gathering.getId(), hostParticipantId);
+
+            // then
+            clearPersistenceContext();
+            assertThat(findHostParticipantId(gathering.getId())).isNull();
+        }
+
+        @Test
+        @DisplayName("모임장이 아닌 참여자면 그대로 둔다")
+        void shouldKeepWhenParticipantIsNotHost() {
+            // given
+            Gathering gathering = saveWithHostParticipant();
+            Long hostParticipantId = gathering.getParticipants().getFirst().getId();
+            Long otherParticipantId = gathering.getParticipants().getLast().getId();
+
+            // when
+            gatheringRepository.clearHostParticipant(gathering.getId(), otherParticipantId);
+
+            // then
+            clearPersistenceContext();
+            assertThat(findHostParticipantId(gathering.getId())).isEqualTo(hostParticipantId);
+        }
+
+        private Gathering saveWithHostParticipant() {
+            Gathering gathering =
+                    gatheringRepository.save(
+                            GatheringFixture.FRIDAY_DINNER.createWithParticipants(
+                                    List.of(
+                                            ParticipantFixture.KIM.create(),
+                                            ParticipantFixture.LEE.create())));
+            gatheringRepository.markHostParticipant(
+                    gathering.getId(), gathering.getParticipants().getFirst().getId());
+            clearPersistenceContext();
+
+            return gathering;
+        }
+    }
+
+    @Nested
     @DisplayName("save 메서드는")
     class Save {
 
@@ -1246,6 +1321,10 @@ class GatheringRepositoryImplTest extends RepositoryTest {
     }
 
     // 1차 캐시를 비워 다음 조회가 DB의 암호문을 다시 읽고 복호화하게 한다.
+    private Long findHostParticipantId(Long gatheringId) {
+        return gatheringRepository.findById(gatheringId).orElseThrow().getHostParticipantId();
+    }
+
     private void clearPersistenceContext() {
         entityManager.flush();
         entityManager.clear();

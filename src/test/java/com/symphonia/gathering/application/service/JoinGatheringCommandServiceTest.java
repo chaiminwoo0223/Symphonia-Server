@@ -823,6 +823,9 @@ class JoinGatheringCommandServiceTest extends UnitTest {
                 assertThat(joined.getConsentVersion()).isEqualTo(GatheringPolicy.CONSENT_VERSION);
                 then(participantLinkTokenRepository).should().save(LINK_TOKEN, PARTICIPANT_ID);
                 then(participantGoogleSubjectRepository).shouldHaveNoInteractions();
+                then(gatheringRepository)
+                        .should()
+                        .markHostParticipant(GATHERING_ID, PARTICIPANT_ID);
                 then(eventPublisher).should().publishEvent(ParticipantJoinedEvent.byHost());
                 assertThat(result.id()).isEqualTo(PARTICIPANT_ID);
                 assertThat(result.maskedPhoneNumber()).isEqualTo(MASKED_PHONE_NUMBER);

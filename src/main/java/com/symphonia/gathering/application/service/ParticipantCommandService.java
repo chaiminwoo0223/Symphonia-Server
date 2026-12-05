@@ -129,7 +129,7 @@ public class ParticipantCommandService
         GatheringPolicy.validateParticipantExists(
                 gathering.hasParticipant(command.participantId()));
 
-        removeParticipant(command.participantId());
+        removeParticipant(command.gatheringId(), command.participantId());
     }
 
     // 참여자는 참여할 때 쓴 참여 토큰으로 모임을 찾고, 구글 계정으로 본인을 확인한다. 개인 링크가 없어도 철회할 수 있다.
@@ -150,7 +150,7 @@ public class ParticipantCommandService
                         .findParticipantId(gatheringId, command.googleSubject())
                         .orElseThrow(ParticipantNotFoundException::new);
 
-        removeParticipant(participantId);
+        removeParticipant(gatheringId, participantId);
     }
 
     // 파기 시각이 지난 모임은 물리 삭제 전이라도 찾지 못한 것으로 본다. 삭제 뒤의 응답과 같게 하기 위해서다.
@@ -175,12 +175,13 @@ public class ParticipantCommandService
     // 피드백 제출 표시는 분담금을 보내거나 받은 참여자만 남기지만, 정산 건을 고쳐 참여자를 뺀 뒤에는 표시만 남을 수 있어 함께 지운다.
     // 익명 피드백은 참여자와 이어져 있지 않으므로 지우지 않는다.
     // 취소한 정산 건이 참여자를 가리키면 행을 지울 수 없으므로 개인정보만 비운다. 호출하는 쪽이 모임 행을 잠근 채로 넘겨야 한다.
-    private void removeParticipant(Long participantId) {
+    private void removeParticipant(Long gatheringId, Long participantId) {
         GatheringPolicy.validateParticipantRemovable(
                 settlementRepository.existsUncancelledByParticipantId(participantId));
 
         participantLinkTokenRepository.deleteAllByParticipantId(participantId);
         participantPairingFeedbackRepository.deleteByParticipantId(participantId);
+        gatheringRepository.clearHostParticipant(gatheringId, participantId);
         if (settlementRepository.existsByParticipantId(participantId)) {
             gatheringRepository.anonymizeParticipant(participantId, LocalDateTime.now(clock));
         } else {

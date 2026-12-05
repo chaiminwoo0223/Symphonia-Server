@@ -754,6 +754,9 @@ class ParticipantCommandServiceTest extends UnitTest {
                 then(participantPairingFeedbackRepository)
                         .should(inOrder)
                         .deleteByParticipantId(PARTICIPANT_ID);
+                then(gatheringRepository)
+                        .should(inOrder)
+                        .clearHostParticipant(GATHERING_ID, PARTICIPANT_ID);
                 then(gatheringRepository).should(inOrder).anonymizeParticipant(PARTICIPANT_ID, NOW);
                 then(gatheringRepository).should(never()).deleteParticipant(anyLong());
             }
@@ -784,6 +787,9 @@ class ParticipantCommandServiceTest extends UnitTest {
                 then(participantPairingFeedbackRepository)
                         .should(inOrder)
                         .deleteByParticipantId(PARTICIPANT_ID);
+                then(gatheringRepository)
+                        .should(inOrder)
+                        .clearHostParticipant(GATHERING_ID, PARTICIPANT_ID);
                 then(gatheringRepository).should(inOrder).deleteParticipant(PARTICIPANT_ID);
                 then(gatheringRepository)
                         .should(never())
@@ -946,6 +952,9 @@ class ParticipantCommandServiceTest extends UnitTest {
                 then(participantPairingFeedbackRepository)
                         .should(inOrder)
                         .deleteByParticipantId(PARTICIPANT_ID);
+                then(gatheringRepository)
+                        .should(inOrder)
+                        .clearHostParticipant(GATHERING_ID, PARTICIPANT_ID);
                 then(gatheringRepository).should(inOrder).deleteParticipant(PARTICIPANT_ID);
                 then(gatheringRepository)
                         .should(never())
@@ -982,6 +991,9 @@ class ParticipantCommandServiceTest extends UnitTest {
                 then(participantPairingFeedbackRepository)
                         .should(inOrder)
                         .deleteByParticipantId(PARTICIPANT_ID);
+                then(gatheringRepository)
+                        .should(inOrder)
+                        .clearHostParticipant(GATHERING_ID, PARTICIPANT_ID);
                 then(gatheringRepository).should(inOrder).anonymizeParticipant(PARTICIPANT_ID, NOW);
                 then(gatheringRepository).should(never()).deleteParticipant(anyLong());
             }

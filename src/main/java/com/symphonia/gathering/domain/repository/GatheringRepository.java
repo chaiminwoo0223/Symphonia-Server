@@ -47,6 +47,13 @@ public interface GatheringRepository {
     // 부르는 쪽이 트랜잭션을 열어 둔 상태여야 한다.
     void markRecordingExtended(Long gatheringId);
 
+    // 모임장이 직접 참여한 참여자를 기억한다. 다시 직접 참여하면 마지막 참여자로 바꾼다.
+    // 모임을 저장할 때는 이 값을 바꾸지 않는다. 부르는 쪽이 트랜잭션을 열어 둔 상태여야 한다.
+    void markHostParticipant(Long gatheringId, Long participantId);
+
+    // 그 참여자가 모임장의 참여자일 때만 비운다. 부르는 쪽이 트랜잭션을 열어 둔 상태여야 한다.
+    void clearHostParticipant(Long gatheringId, Long participantId);
+
     // 참여자의 이름과 휴대폰을 바꾼다. 모임을 저장할 때는 기존 참여자를 다시 쓰지 않으므로 이 메서드로만 바꾼다.
     // 같은 휴대폰의 다른 참여자가 있으면 참여자 중복으로 알린다. 부르는 쪽이 트랜잭션을 열어 둔 상태여야 한다.
     void updateParticipant(Long gatheringId, Participant participant);
