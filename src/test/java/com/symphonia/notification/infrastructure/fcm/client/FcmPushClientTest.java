@@ -88,7 +88,7 @@ class FcmPushClientTest extends UnitTest {
 
         @Test
         @DisplayName("마감 임박 알림은 연장을 안내하는 문구와 12시간의 유효 시간으로 보낸다")
-        void shouldSendClosingReminderWithTimeToLive() {
+        void shouldSuggestExtensionWithTimeToLiveWhenNotExtended() {
             // given
             mockServer
                     .expect(requestTo(SEND_URI))

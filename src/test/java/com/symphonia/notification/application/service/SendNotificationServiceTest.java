@@ -84,6 +84,22 @@ class SendNotificationServiceTest extends UnitTest {
         }
 
         @Test
+        @DisplayName("등록한 기기가 없으면 보내지 않고 실패를 반환한다")
+        void shouldReturnFailedWhenNoDevice() {
+            // given
+            given(getDeviceTokensUseCase.getByMemberId(MEMBER_ID))
+                    .willReturn(DeviceTokensResult.of(List.of()));
+
+            // when
+            SendNotificationResult result = sendNotificationService.send(COMMAND);
+
+            // then
+            assertThat(result.pushResult()).isEqualTo(PushResult.FAILED);
+            then(pushClient).shouldHaveNoInteractions();
+            then(notificationMetricRecorder).shouldHaveNoInteractions();
+        }
+
+        @Test
         @DisplayName("모든 기기의 발송이 실패하면 실패를 반환하고 세지 않는다")
         void shouldReturnFailedWhenEveryDeviceFails() {
             // given
