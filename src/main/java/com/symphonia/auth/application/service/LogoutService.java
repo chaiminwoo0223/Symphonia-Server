@@ -35,6 +35,7 @@ public class LogoutService implements LogoutUseCase {
         Optional.ofNullable(command.accessToken())
                 .filter(accessTokenProvider::validate)
                 .ifPresent(this::blacklist);
+
         Optional.ofNullable(command.deviceToken())
                 .map(DeviceLoggedOutEvent::new)
                 .ifPresent(eventPublisher::publishEvent);
