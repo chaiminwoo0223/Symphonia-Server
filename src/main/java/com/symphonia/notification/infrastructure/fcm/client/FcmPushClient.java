@@ -61,6 +61,17 @@ public class FcmPushClient implements PushClient {
         }
     }
 
+    private PushResult log(PushMessage message, PushResult result, String reason) {
+        log.warn(
+                "[Notification] gatheringId={} type={} result={} reason={}",
+                message.gatheringId(),
+                message.type(),
+                result,
+                reason);
+
+        return result;
+    }
+
     // 404는 프로젝트 설정이 틀려도 나오므로, FCM이 UNREGISTERED라고 알린 경우에만 만료된 토큰으로 본다.
     private PushResult toRejection(RestClientResponseException e) {
         return e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)
@@ -77,16 +88,5 @@ public class FcmPushClient implements PushClient {
                                                 || cause instanceof HttpConnectTimeoutException)
                 ? PushResult.FAILED
                 : PushResult.UNKNOWN;
-    }
-
-    private PushResult log(PushMessage message, PushResult result, String reason) {
-        log.warn(
-                "[Notification] gatheringId={} type={} result={} reason={}",
-                message.gatheringId(),
-                message.type(),
-                result,
-                reason);
-
-        return result;
     }
 }

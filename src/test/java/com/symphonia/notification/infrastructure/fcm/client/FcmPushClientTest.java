@@ -150,50 +150,50 @@ class FcmPushClientTest extends UnitTest {
             // then
             assertThat(result).isEqualTo(PushResult.FAILED);
         }
-    }
 
-    // 실제 요청 팩토리가 던지는 예외로 판정해야 하므로 로컬 소켓을 열어 확인한다.
-    @Nested
-    @DisplayName("send 메서드는 네트워크 오류에서")
-    class SendOverNetwork {
+        // 실제 요청 팩토리가 던지는 예외로 판정해야 하므로 로컬 소켓을 열어 확인한다.
+        @Nested
+        @DisplayName("네트워크 오류가 나는 경우")
+        class WhenNetworkFails {
 
-        @Test
-        @DisplayName("연결하지 못하면 실패로 알린다")
-        void shouldReturnFailedWhenConnectionRefused() throws IOException {
-            // given
-            int closedPort;
-            try (ServerSocket socket = new ServerSocket(0)) {
-                closedPort = socket.getLocalPort();
-            }
-            FcmPushClient client = clientFor(closedPort);
-
-            // when
-            PushResult result = client.send(DEVICE_TOKEN, MESSAGE);
-
-            // then
-            assertThat(result).isEqualTo(PushResult.FAILED);
-        }
-
-        @Test
-        @DisplayName("보낸 뒤 응답을 받지 못하면 알 수 없음으로 알린다")
-        void shouldReturnUnknownWhenResponseTimesOut() throws IOException {
-            // given
-            try (ServerSocket silentServer = new ServerSocket(0)) {
-                FcmPushClient client = clientFor(silentServer.getLocalPort());
+            @Test
+            @DisplayName("연결하지 못하면 실패로 알린다")
+            void shouldReturnFailedWhenConnectionRefused() throws IOException {
+                // given
+                int closedPort;
+                try (ServerSocket socket = new ServerSocket(0)) {
+                    closedPort = socket.getLocalPort();
+                }
+                FcmPushClient client = clientFor(closedPort);
 
                 // when
                 PushResult result = client.send(DEVICE_TOKEN, MESSAGE);
 
                 // then
-                assertThat(result).isEqualTo(PushResult.UNKNOWN);
+                assertThat(result).isEqualTo(PushResult.FAILED);
             }
-        }
 
-        private FcmPushClient clientFor(int port) {
-            return new FcmPushClient(
-                    FcmConfig.fcmRestClient(Duration.ofSeconds(1), Duration.ofMillis(300)),
-                    CREDENTIALS,
-                    "http://localhost:" + port + "/messages:send");
+            @Test
+            @DisplayName("보낸 뒤 응답을 받지 못하면 알 수 없음으로 알린다")
+            void shouldReturnUnknownWhenResponseTimesOut() throws IOException {
+                // given
+                try (ServerSocket silentServer = new ServerSocket(0)) {
+                    FcmPushClient client = clientFor(silentServer.getLocalPort());
+
+                    // when
+                    PushResult result = client.send(DEVICE_TOKEN, MESSAGE);
+
+                    // then
+                    assertThat(result).isEqualTo(PushResult.UNKNOWN);
+                }
+            }
+
+            private FcmPushClient clientFor(int port) {
+                return new FcmPushClient(
+                        FcmConfig.fcmRestClient(Duration.ofSeconds(1), Duration.ofMillis(300)),
+                        CREDENTIALS,
+                        "http://localhost:" + port + "/messages:send");
+            }
         }
     }
 }

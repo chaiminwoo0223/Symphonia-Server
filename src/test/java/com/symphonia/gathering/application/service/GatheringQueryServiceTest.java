@@ -10,6 +10,7 @@ import static org.mockito.BDDMockito.then;
 
 import com.symphonia.UnitTest;
 import com.symphonia.gathering.application.dto.query.GetGatheringParticipantsQuery;
+import com.symphonia.gathering.application.dto.result.ClosingGatheringsResult;
 import com.symphonia.gathering.application.dto.result.GatheringParticipantResult;
 import com.symphonia.gathering.application.dto.result.GatheringResult;
 import com.symphonia.gathering.application.dto.result.HostedGatheringResult;
@@ -22,6 +23,7 @@ import com.symphonia.gathering.domain.policy.GatheringPolicy;
 import com.symphonia.gathering.domain.repository.GatheringJoinTokenRepository;
 import com.symphonia.gathering.domain.repository.GatheringRepository;
 import com.symphonia.gathering.domain.repository.GatheringRetentionRepository;
+import com.symphonia.gathering.domain.vo.ClosingGathering;
 import com.symphonia.gathering.domain.vo.JoinClosedReason;
 import com.symphonia.gathering.fixture.GatheringFixture;
 import com.symphonia.gathering.fixture.GatheringRetentionFixture;
@@ -29,6 +31,7 @@ import com.symphonia.gathering.fixture.HostedGatheringFixture;
 import com.symphonia.gathering.fixture.ParticipantFixture;
 import com.symphonia.global.config.TimeConfig;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -544,6 +547,32 @@ class GatheringQueryServiceTest extends UnitTest {
 
             // then
             assertThat(result).containsExactly(GATHERING_ID, discardedGatheringId);
+        }
+    }
+
+    @Nested
+    @DisplayName("getClosingWithin 메서드는")
+    class GetClosingWithin {
+
+        @Test
+        @DisplayName("지금부터 지정한 시간 안에 마감하는 모임을 마감 시각과 함께 반환한다")
+        void shouldReturnGatheringsWithClosingTime() {
+            // given
+            given(gatheringRepository.findAllUnsettledClosingBetween(NOW, NOW.plusHours(24)))
+                    .willReturn(
+                            List.of(
+                                    new ClosingGathering(
+                                            GATHERING_ID, 1L, "모임", NOW.minusHours(30), false)));
+
+            // when
+            ClosingGatheringsResult result =
+                    gatheringQueryService.getClosingWithin(Duration.ofHours(24));
+
+            // then
+            assertThat(result.gatherings())
+                    .containsExactly(
+                            new ClosingGatheringsResult.Gathering(
+                                    GATHERING_ID, 1L, "모임", NOW.plusHours(18)));
         }
     }
 

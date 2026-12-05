@@ -4,6 +4,7 @@ import com.symphonia.gathering.domain.entity.SettlementShare;
 import com.symphonia.gathering.domain.exception.FixedAmountExceedsTotalException;
 import com.symphonia.gathering.domain.exception.InvalidSettlementAmountException;
 import com.symphonia.gathering.domain.exception.InvalidSettlementParticipantsException;
+import com.symphonia.gathering.domain.policy.GatheringPolicy;
 import com.symphonia.gathering.domain.policy.ShareRoundingPolicy;
 import java.util.HashSet;
 import java.util.List;
@@ -17,7 +18,6 @@ public record SplitMethod(
         Long payerParticipantId,
         List<Long> participantIds,
         Map<Long, Long> fixedAmounts) {
-    private static final int MIN_PARTICIPANT_COUNT = 2;
 
     public SplitMethod {
         participantIds = List.copyOf(participantIds);
@@ -68,7 +68,7 @@ public record SplitMethod(
             Long payerParticipantId, List<Long> participantIds, Map<Long, Long> fixedAmounts) {
         Set<Long> uniqueParticipantIds = new HashSet<>(participantIds);
         boolean distinct = uniqueParticipantIds.size() == participantIds.size();
-        boolean enough = participantIds.size() >= MIN_PARTICIPANT_COUNT;
+        boolean enough = participantIds.size() >= GatheringPolicy.MIN_SETTLEABLE_PARTICIPANT_COUNT;
         boolean includesPayer = uniqueParticipantIds.contains(payerParticipantId);
         boolean fixedForOthersOnly =
                 uniqueParticipantIds.containsAll(fixedAmounts.keySet())
