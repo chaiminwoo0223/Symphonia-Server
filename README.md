@@ -1,6 +1,6 @@
 # 마리아주 (Mariage)
 
-"오늘 자리에는 어떤 술과 안주가 어울릴까?"에서 시작해 "누가 얼마를 보내면 될까?"까지, 술자리의 시작과 끝을 돕는 서비스입니다. 서비스의 핵심은 술자리에서 쌓인 데이터가 다음 추천으로 이어지는 데이터 파이프라인입니다. 함께하는 사람과의 관계, 분위기, 음주 제약, 알레르기를 반영해 술과 안주 조합을 추천하고, 그 안주를 곁들일 맛집을 찾아 줍니다. 회원이 모임을 열면 참여자는 QR로 참여해, 개인 링크에서 낼 금액과 계산 근거를 확인합니다. 정산을 마친 참여자가 남긴 평점은 다시 추천에 반영됩니다.
+"오늘 자리에는 어떤 술과 안주가 어울릴까?"에서 시작해 "누가 얼마를 보내면 될까?"까지, 술자리의 시작과 끝을 돕는 서비스입니다. 서비스의 핵심은 술자리에서 쌓인 데이터가 다음 추천으로 이어지는 데이터 파이프라인입니다. 함께하는 사람과의 관계, 분위기, 음주 제약, 알레르기를 반영해 술과 안주 조합을 추천하고, 그 안주를 곁들일 맛집을 찾아 줍니다. 회원이 모임을 열면 참여자는 QR로 참여해, 개인 링크에서 낼 금액과 계산 근거를 확인합니다. 모임장은 정산 기록 마감이 가까워지거나 확인할 송금이 생기면 알림을 받습니다. 정산을 마친 참여자가 남긴 평점은 다시 추천에 반영됩니다.
 
 ---
 
@@ -20,6 +20,11 @@
 - 참여자는 개인 링크에서 낼 금액과 계산 근거를 확인해 "보냈어요"를 누르고, 결제자는 수금 화면에서 입금 현황을 확인합니다.
 - 참여자의 이름과 휴대폰 번호는 모임별 키로 암호화해 저장하고, 보유 기간이 지나면 파기합니다.
 
+### 🔔 모임장 알림
+
+- 참여자가 2명 이상인 모임에 정산 기록이 없으면, 기록 마감 24시간 전과 12시간 전에 모임장의 Android 앱에 알림을 보냅니다.
+- 모임장이 앱에서 직접 참여해 결제자가 된 경우, 참여자가 "보냈어요"를 누르면 확인을 요청하는 알림을 보냅니다.
+
 ### 📍 맛집 검색
 
 - 지역명과 안주를 고르면 그 안주를 곁들일 가게를 찾아 줍니다.
@@ -33,7 +38,7 @@
 | **Application** | Java 25 / Spring Boot 4.0.10 / Gradle 9.5.1 |
 | **Database & Cache** | PostgreSQL 17 (Hibernate JPA, Flyway) / Redis 8.8 |
 | **Security** | Spring Security / JWT (jjwt 0.13.0) / 카카오·구글 로그인 |
-| **External API** | NAVER API HUB 지역 검색 |
+| **External API** | NAVER API HUB 지역 검색 / Firebase Cloud Messaging |
 | **API Docs & Monitoring** | springdoc-openapi (Swagger UI) / Actuator, Micrometer Prometheus |
 | **Testing & Lint** | JUnit 5 / Mockito / Testcontainers / K6 / Spotless (Google Java Format) |
 
@@ -52,6 +57,7 @@ Symphonia-Server/
 │   ├── pairing/       # 자리에 맞는 술·안주 조합 추천, 피드백
 │   ├── gathering/     # 모임, 참여, 정산
 │   ├── place/         # 안주를 곁들일 맛집 검색
+│   ├── notification/  # 모임장 알림, 기기 토큰
 │   ├── common/        # 공통 예외, 응답 포맷, 공유 애노테이션
 │   └── global/        # Security, JPA, Swagger 등 기술 설정
 ├── src/main/resources/
@@ -119,5 +125,6 @@ Testcontainers가 PostgreSQL과 Redis 컨테이너를 띄우므로 Docker가 실
 - [아키텍처](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/아키텍처): 도메인 구성, 계층, 트랜잭션, 이벤트
 - [API 설계](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/API-설계): 인증 헤더, 응답 형식, 에러 코드, 엔드포인트
 - [모임과 정산](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/모임과-정산): 정산 흐름, 분담금 상태, 동시성
+- [알림](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/알림): 알림 종류, 발송 실패 처리, 기기 토큰
 - [페어링 추천](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/페어링-추천): 점수 계산과 피드백 집계
 - [테스트와 성능](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/테스트와-성능): 테스트 전략과 성능 개선 기록
