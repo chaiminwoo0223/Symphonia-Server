@@ -68,6 +68,21 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
                     .extracting(DeviceTokenJpaEntity::getToken)
                     .containsExactlyInAnyOrder("old", "new", OTHER_DEVICE_TOKEN);
         }
+
+        @Test
+        @DisplayName("남길 수보다 적으면 지우지 않는다")
+        void shouldKeepAllTokensWhenFewerThanKeepCount() {
+            // given
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID, REGISTERED_AT);
+
+            // when
+            deviceTokenRepository.deleteAllExceptRecent(MEMBER_ID, 2);
+
+            // then
+            assertThat(deviceTokenJpaRepository.findAll())
+                    .extracting(DeviceTokenJpaEntity::getToken)
+                    .containsExactly(DEVICE_TOKEN);
+        }
     }
 
     @Nested

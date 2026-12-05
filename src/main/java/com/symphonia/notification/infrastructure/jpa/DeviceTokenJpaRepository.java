@@ -32,17 +32,19 @@ public interface DeviceTokenJpaRepository extends JpaRepository<DeviceTokenJpaEn
             @Param("memberId") Long memberId,
             @Param("registeredAt") LocalDateTime registeredAt);
 
+    // 남길 토큰의 목록이 아니라 기준 시각과 비교한다. 그래야 삭제가 잠금을 기다리는 사이에 다시 등록된 토큰은
+    // 바뀐 등록 시각으로 다시 판정돼 남는다.
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
             value =
                     """
                     DELETE FROM device_token
                     WHERE member_id = :memberId
-                      AND token NOT IN (
-                          SELECT token FROM device_token
+                      AND registered_at < (
+                          SELECT registered_at FROM device_token
                           WHERE member_id = :memberId
-                          ORDER BY registered_at DESC, token
-                          LIMIT :keepCount)
+                          ORDER BY registered_at DESC
+                          OFFSET :keepCount - 1 LIMIT 1)
                     """,
             nativeQuery = true)
     void deleteAllExceptRecent(@Param("memberId") Long memberId, @Param("keepCount") int keepCount);
