@@ -14,7 +14,7 @@ description: Load when designing layer structure. UseCase/Service/Api/Controller
 
 ## 프로젝트 구조
 
-도메인은 `member`, `auth`, `catalog`, `pairing`, `gathering`, `place` 6개이고, 각각 `domain`, `application`, `presentation`, `infrastructure` 패키지를 가진다.
+도메인은 `member`, `auth`, `catalog`, `pairing`, `gathering`, `place`, `notification` 7개이고, 각각 `domain`, `application`, `presentation`, `infrastructure` 패키지를 가진다.
 
 | 도메인 | 책임 |
 |---|---|
@@ -24,6 +24,7 @@ description: Load when designing layer structure. UseCase/Service/Api/Controller
 | `pairing` | 자리(`Occasion`)에 맞는 술과 안주 조합 추천과 점수 계산, `Pairing`, `PairingFeedback`, 조합별 평점 집계 `PairingRatingSummary` |
 | `gathering` | 모임, 참여, 정산 건과 분담금 상태 |
 | `place` | 안주를 곁들일 가게의 외부 검색. 의존 방향은 `place → catalog` |
+| `notification` | 모임장 FCM 알림. 다른 도메인을 의존하고, 어떤 도메인도 `notification`을 의존하지 않는다 |
 | `common` | 공유 커널. 공통 예외(`common.exception`), `StandardResponse`, `BaseTimeEntity`, `@CommandService`/`@QueryService`(`common.annotation`) |
 | `global` | 기술 부트스트랩. Security, JPA, Redis, Swagger, 외부 서비스 공용 RestClient 설정(`config`), 인증 필터와 핸들러(`security`) |
 
