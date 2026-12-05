@@ -59,11 +59,13 @@ public class AuthController implements AuthApi {
     public ResponseEntity<StandardResponse<Void>> logout(
             LogoutRequest request, Authentication authentication, HttpServletRequest httpRequest) {
         String refreshToken = request == null ? null : request.refreshToken();
+        String deviceToken = request == null ? null : request.deviceToken();
         String accessToken =
                 authentication == null ? null : (String) authentication.getCredentials();
 
         LogoutCommand command =
-                LogoutCommand.of(refreshToken, accessToken, httpRequest.getRemoteAddr());
+                LogoutCommand.of(
+                        refreshToken, accessToken, deviceToken, httpRequest.getRemoteAddr());
         logoutUseCase.logout(command);
 
         return ResponseEntity.status(HttpStatus.NO_CONTENT)

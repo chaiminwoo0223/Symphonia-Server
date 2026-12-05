@@ -512,7 +512,7 @@ class AuthControllerTest extends IntegrationTest {
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(
                                                 objectMapper.writeValueAsString(
-                                                        new LogoutRequest(refreshToken)))
+                                                        new LogoutRequest(refreshToken, null)))
                                         .header(
                                                 HttpHeaders.AUTHORIZATION,
                                                 authHelper.bearerHeader(accessToken)))
@@ -541,7 +541,7 @@ class AuthControllerTest extends IntegrationTest {
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(
                                                 objectMapper.writeValueAsString(
-                                                        new LogoutRequest(deviceAToken))))
+                                                        new LogoutRequest(deviceAToken, null))))
                         .andExpect(status().isNoContent());
                 assertThat(refreshTokenRepository.findMemberIdByValue(deviceAToken)).isEmpty();
                 assertThat(refreshTokenRepository.findMemberIdByValue(deviceBToken))
@@ -572,7 +572,7 @@ class AuthControllerTest extends IntegrationTest {
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(
                                                 objectMapper.writeValueAsString(
-                                                        new LogoutRequest(refreshToken)))
+                                                        new LogoutRequest(refreshToken, null)))
                                         .header(
                                                 HttpHeaders.AUTHORIZATION,
                                                 authHelper.bearerHeader(expiredAccessToken)))

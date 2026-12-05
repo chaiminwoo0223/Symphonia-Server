@@ -27,6 +27,6 @@ public class MemberDeletedEventListener {
 
         blockWithdrawnMemberUseCase.block(memberId);
         forceRevokeUseCase.forceRevoke(memberId);
-        logoutUseCase.logout(LogoutCommand.of(null, event.accessToken(), event.ip()));
+        logoutUseCase.logout(LogoutCommand.of(null, event.accessToken(), null, event.ip()));
     }
 }
