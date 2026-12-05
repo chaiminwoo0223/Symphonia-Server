@@ -82,7 +82,7 @@ JDK 25, Docker, Docker Compose 2.2.0 이상이 필요합니다.
 | `KAKAO_APP_ID` | 카카오 로그인 앱 ID |
 | `GOOGLE_CLIENT_ID` | 구글 로그인 웹 클라이언트 ID |
 | `NAVER_LOCAL_SEARCH_CLIENT_ID`, `NAVER_LOCAL_SEARCH_CLIENT_SECRET` | NAVER API HUB 지역 검색 키 |
-| `FCM_ENABLED`, `FCM_SERVICE_ACCOUNT` | 모임장 알림 발송 여부와 base64로 인코딩한 Firebase 서비스 계정 키 (로컬은 `false`면 키 없이 실행) |
+| `FCM_ENABLED`, `FCM_SERVICE_ACCOUNT` | 모임장 알림 발송 여부와 base64로 인코딩한 Firebase 서비스 계정 키 (로컬은 `false`면 키 없이 실행. dev와 prod는 발송이 켜져 있어 키가 없으면 기동에 실패) |
 
 ### 2. 애플리케이션 실행
 
