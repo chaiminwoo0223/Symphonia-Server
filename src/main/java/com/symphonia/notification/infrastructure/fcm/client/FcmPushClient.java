@@ -1,14 +1,22 @@
 package com.symphonia.notification.infrastructure.fcm.client;
 
+import com.google.auth.RequestMetadataCallback;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.symphonia.notification.domain.client.PushClient;
 import com.symphonia.notification.domain.vo.PushMessage;
 import com.symphonia.notification.domain.vo.PushResult;
 import com.symphonia.notification.infrastructure.fcm.client.request.FcmSendRequest;
-import java.io.IOException;
 import java.net.ConnectException;
+import java.net.URI;
 import java.net.http.HttpConnectTimeoutException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,12 +37,18 @@ public class FcmPushClient implements PushClient {
     private final RestClient restClient;
     private final GoogleCredentials credentials;
     private final String sendUri;
+    private final Duration tokenTimeout;
 
     @Override
     public PushResult send(String deviceToken, PushMessage message) {
         try {
-            credentials.refreshIfExpired();
-        } catch (IOException e) {
+            awaitAccessToken();
+        } catch (ExecutionException e) {
+            return log(message, PushResult.FAILED, e.getCause().getClass().getSimpleName());
+        } catch (TimeoutException e) {
+            return log(message, PushResult.FAILED, e.getClass().getSimpleName());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             return log(message, PushResult.FAILED, e.getClass().getSimpleName());
         }
 
@@ -59,6 +73,29 @@ public class FcmPushClient implements PushClient {
         } catch (RestClientException e) {
             return log(message, PushResult.UNKNOWN, e.getClass().getSimpleName());
         }
+    }
+
+    // 인증 라이브러리의 요청은 타임아웃이 길고 우리 설정을 따르지 않는다.
+    // 그래서 만료된 토큰의 갱신은 다른 스레드에 맡기고 정한 시간까지만 기다린다.
+    private void awaitAccessToken()
+            throws ExecutionException, InterruptedException, TimeoutException {
+        CompletableFuture<Void> refreshed = new CompletableFuture<>();
+        credentials.getRequestMetadata(
+                URI.create(sendUri),
+                task -> Thread.ofVirtual().start(task),
+                new RequestMetadataCallback() {
+                    @Override
+                    public void onSuccess(Map<String, List<String>> metadata) {
+                        refreshed.complete(null);
+                    }
+
+                    @Override
+                    public void onFailure(Throwable exception) {
+                        refreshed.completeExceptionally(exception);
+                    }
+                });
+
+        refreshed.get(tokenTimeout.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private PushResult log(PushMessage message, PushResult result, String reason) {

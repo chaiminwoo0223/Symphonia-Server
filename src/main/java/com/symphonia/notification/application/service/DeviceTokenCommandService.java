@@ -5,7 +5,10 @@ import com.symphonia.notification.application.dto.command.RegisterDeviceTokenCom
 import com.symphonia.notification.application.usecase.DeleteDeviceTokenUseCase;
 import com.symphonia.notification.application.usecase.DeleteMemberDeviceTokensUseCase;
 import com.symphonia.notification.application.usecase.RegisterDeviceTokenUseCase;
+import com.symphonia.notification.domain.policy.DeviceTokenPolicy;
 import com.symphonia.notification.domain.repository.DeviceTokenRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 
 @CommandService
@@ -15,10 +18,15 @@ public class DeviceTokenCommandService
                 DeleteDeviceTokenUseCase,
                 DeleteMemberDeviceTokensUseCase {
     private final DeviceTokenRepository deviceTokenRepository;
+    private final Clock clock;
 
     @Override
     public void register(RegisterDeviceTokenCommand command) {
-        deviceTokenRepository.save(command.deviceToken(), command.memberId());
+        deviceTokenRepository.save(
+                command.deviceToken(), command.memberId(), LocalDateTime.now(clock));
+
+        deviceTokenRepository.deleteAllExceptRecent(
+                command.memberId(), DeviceTokenPolicy.MAX_TOKENS_PER_MEMBER);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.symphonia.notification.infrastructure.jpa;
 
 import com.symphonia.notification.domain.repository.DeviceTokenRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -24,8 +25,13 @@ public class DeviceTokenRepositoryImpl implements DeviceTokenRepository {
     }
 
     @Override
-    public void save(String token, Long memberId) {
-        deviceTokenJpaRepository.upsert(token, memberId);
+    public void save(String token, Long memberId, LocalDateTime registeredAt) {
+        deviceTokenJpaRepository.upsert(token, memberId, registeredAt);
+    }
+
+    @Override
+    public void deleteAllExceptRecent(Long memberId, int keepCount) {
+        deviceTokenJpaRepository.deleteAllExceptRecent(memberId, keepCount);
     }
 
     @Override

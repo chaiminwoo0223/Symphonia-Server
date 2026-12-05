@@ -20,6 +20,8 @@ import com.symphonia.notification.infrastructure.fcm.config.FcmConfig;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -40,15 +42,18 @@ class FcmPushClientTest extends UnitTest {
             new PushMessage(NotificationType.SHARES_SENT, 10L, "금요일 저녁", false);
     private static final GoogleCredentials CREDENTIALS =
             GoogleCredentials.create(new AccessToken("access-token", null));
+    private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(1);
 
     private MockRestServiceServer mockServer;
+    private RestClient restClient;
     private FcmPushClient fcmPushClient;
 
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
-        fcmPushClient = new FcmPushClient(builder.build(), CREDENTIALS, SEND_URI);
+        restClient = builder.build();
+        fcmPushClient = new FcmPushClient(restClient, CREDENTIALS, SEND_URI, TOKEN_TIMEOUT);
     }
 
     @Nested
@@ -173,6 +178,28 @@ class FcmPushClientTest extends UnitTest {
             assertThat(result).isEqualTo(PushResult.FAILED);
         }
 
+        @Test
+        @DisplayName("인증 토큰 갱신이 정한 시간 안에 끝나지 않으면 기다리지 않고 실패로 알린다")
+        void shouldReturnFailedWhenTokenRefreshTimesOut() {
+            // given
+            CountDownLatch released = new CountDownLatch(1);
+            CountDownLatch finished = new CountDownLatch(1);
+            FcmPushClient client =
+                    new FcmPushClient(
+                            restClient,
+                            hangingCredentials(released, finished),
+                            SEND_URI,
+                            Duration.ofMillis(100));
+
+            // when
+            PushResult result = client.send(DEVICE_TOKEN, MESSAGE);
+
+            // then
+            assertThat(result).isEqualTo(PushResult.FAILED);
+            assertThat(finished.getCount()).isEqualTo(1);
+            released.countDown();
+        }
+
         // 실제 요청 팩토리가 던지는 예외로 판정해야 하므로 로컬 소켓을 열어 확인한다.
         @Nested
         @DisplayName("네트워크 오류가 나는 경우")
@@ -214,8 +241,25 @@ class FcmPushClientTest extends UnitTest {
                 return new FcmPushClient(
                         FcmConfig.fcmRestClient(Duration.ofSeconds(1), Duration.ofMillis(300)),
                         CREDENTIALS,
-                        "http://localhost:" + port + "/messages:send");
+                        "http://localhost:" + port + "/messages:send",
+                        TOKEN_TIMEOUT);
             }
+        }
+
+        private GoogleCredentials hangingCredentials(
+                CountDownLatch released, CountDownLatch finished) {
+            return new GoogleCredentials() {
+                @Override
+                public AccessToken refreshAccessToken() throws IOException {
+                    try {
+                        released.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    finished.countDown();
+                    throw new IOException("갱신 중단");
+                }
+            };
         }
     }
 }

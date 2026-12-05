@@ -1,5 +1,6 @@
 package com.symphonia.notification.infrastructure.jpa;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,12 +21,31 @@ public interface DeviceTokenJpaRepository extends JpaRepository<DeviceTokenJpaEn
     @Query(
             value =
                     """
-                    INSERT INTO device_token (token, member_id)
-                    VALUES (:token, :memberId)
-                    ON CONFLICT (token) DO UPDATE SET member_id = EXCLUDED.member_id
+                    INSERT INTO device_token (token, member_id, registered_at)
+                    VALUES (:token, :memberId, :registeredAt)
+                    ON CONFLICT (token) DO UPDATE
+                    SET member_id = EXCLUDED.member_id, registered_at = EXCLUDED.registered_at
                     """,
             nativeQuery = true)
-    void upsert(@Param("token") String token, @Param("memberId") Long memberId);
+    void upsert(
+            @Param("token") String token,
+            @Param("memberId") Long memberId,
+            @Param("registeredAt") LocalDateTime registeredAt);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    DELETE FROM device_token
+                    WHERE member_id = :memberId
+                      AND token NOT IN (
+                          SELECT token FROM device_token
+                          WHERE member_id = :memberId
+                          ORDER BY registered_at DESC, token
+                          LIMIT :keepCount)
+                    """,
+            nativeQuery = true)
+    void deleteAllExceptRecent(@Param("memberId") Long memberId, @Param("keepCount") int keepCount);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM DeviceTokenJpaEntity deviceToken WHERE deviceToken.token = :token")
