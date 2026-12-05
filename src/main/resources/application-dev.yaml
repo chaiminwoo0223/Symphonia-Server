@@ -19,3 +19,8 @@ spring:
 logging:
   level:
     com.symphonia: info
+
+# 알림이 조용히 사라지지 않도록 항상 실제로 발송한다. FCM_SERVICE_ACCOUNT가 없으면 기동하지 않는다.
+notification:
+  fcm:
+    enabled: true

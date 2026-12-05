@@ -1,5 +1,6 @@
 package com.symphonia.notification.infrastructure.fcm.client.request;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.symphonia.notification.domain.vo.PushMessage;
 import java.util.Map;
 
@@ -14,6 +15,11 @@ public record FcmSendRequest(Message message) {
                                 "type", pushMessage.type().name(),
                                 "gatheringId", String.valueOf(pushMessage.gatheringId())),
                         new Android(
+                                pushMessage
+                                        .type()
+                                        .getTimeToLive()
+                                        .map(timeToLive -> timeToLive.toSeconds() + "s")
+                                        .orElse(null),
                                 new AndroidNotification(
                                         pushMessage.type().tagOf(pushMessage.gatheringId()),
                                         pushMessage.type().getChannelId()))));
@@ -24,7 +30,8 @@ public record FcmSendRequest(Message message) {
 
     public record Notification(String title, String body) {}
 
-    public record Android(AndroidNotification notification) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Android(String ttl, AndroidNotification notification) {}
 
     public record AndroidNotification(String tag, String channelId) {}
 }
