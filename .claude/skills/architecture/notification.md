@@ -9,6 +9,7 @@
 ## 기기 토큰
 
 - 기기 토큰은 `PUT /api/v1/device-tokens`(JWT)로 등록한다. 같은 토큰을 다른 회원이 등록하면 소유 회원을 바꾼다.
+- 회원당 기기 토큰은 10개까지 둔다. 넘으면 마지막으로 등록한 시각이 오래된 것부터 지운다.
 - 로그아웃 요청이 담은 기기 토큰과 탈퇴한 회원의 기기 토큰은 `BEFORE_COMMIT` 리스너로 지운다.
 
 ## 송금 알림과 발송
@@ -30,6 +31,7 @@
 
 - 실제 발송은 `notification.fcm.enabled=true`일 때 FCM HTTP v1 API로 하고, 아니면 로그만 남긴다. dev와 prod는 설정 파일에서 켠다.
 - 연결 실패와 FCM의 오류 응답은 실패, 보낸 뒤 응답을 받지 못하면 알 수 없음이다. `UNREGISTERED`인 404만 만료로 본다.
+- 인증 토큰 갱신은 5초까지만 기다리고, 넘으면 실패로 본다.
 - Android 채널 id와 태그 접두어는 `shares-sent`, `recording-closing`이다. data에는 알림 종류와 모임 id만 담는다.
 - 마감 임박 알림의 유효 시간(TTL)은 12시간이고, 송금 알림은 FCM 기본값을 쓴다.
 - 보낸 알림은 `symphonia.notification.sent` 카운터에 `type` 라벨로 센다.
