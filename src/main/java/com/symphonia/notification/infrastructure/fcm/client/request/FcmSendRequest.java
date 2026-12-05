@@ -10,7 +10,7 @@ public record FcmSendRequest(Message message) {
         return new FcmSendRequest(
                 new Message(
                         deviceToken,
-                        new Notification(pushMessage.gatheringName(), pushMessage.type().getBody()),
+                        new Notification(pushMessage.gatheringName(), pushMessage.body()),
                         Map.of(
                                 "type", pushMessage.type().name(),
                                 "gatheringId", String.valueOf(pushMessage.gatheringId())),

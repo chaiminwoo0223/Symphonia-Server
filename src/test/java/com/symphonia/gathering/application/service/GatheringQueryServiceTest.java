@@ -562,7 +562,7 @@ class GatheringQueryServiceTest extends UnitTest {
                     .willReturn(
                             List.of(
                                     new ClosingGathering(
-                                            GATHERING_ID, 1L, "모임", NOW.minusHours(30), false)));
+                                            GATHERING_ID, 1L, "모임", NOW.minusHours(78), true)));
 
             // when
             ClosingGatheringsResult result =
@@ -572,7 +572,7 @@ class GatheringQueryServiceTest extends UnitTest {
             assertThat(result.gatherings())
                     .containsExactly(
                             new ClosingGatheringsResult.Gathering(
-                                    GATHERING_ID, 1L, "모임", NOW.plusHours(18)));
+                                    GATHERING_ID, 1L, "모임", NOW.plusHours(18), true));
         }
     }
 

@@ -129,6 +129,24 @@ class DueClosingReminderQueryServiceTest extends UnitTest {
         }
 
         @Test
+        @DisplayName("연장한 모임은 연장 여부를 담아 반환한다")
+        void shouldKeepRecordingExtendedWhenGatheringExtended() {
+            // given
+            givenGatherings(
+                    new ClosingGatheringsResult.Gathering(
+                            10L, HOST_ID, "모임", NOW.plusHours(20), true));
+            givenReachableHost();
+
+            // when
+            ClosingRemindersResult result = service.getDue();
+
+            // then
+            assertThat(result.reminders())
+                    .extracting(ClosingRemindersResult.Reminder::recordingExtended)
+                    .containsExactly(true);
+        }
+
+        @Test
         @DisplayName("보낼 수 없는 모임을 거른 뒤에 한 주기의 건수를 50건으로 제한한다")
         void shouldLimitAfterFiltering() {
             // given
@@ -166,6 +184,7 @@ class DueClosingReminderQueryServiceTest extends UnitTest {
 
     private ClosingGatheringsResult.Gathering gathering(
             Long gatheringId, Long hostMemberId, LocalDateTime closesAt) {
-        return new ClosingGatheringsResult.Gathering(gatheringId, hostMemberId, "모임", closesAt);
+        return new ClosingGatheringsResult.Gathering(
+                gatheringId, hostMemberId, "모임", closesAt, false);
     }
 }

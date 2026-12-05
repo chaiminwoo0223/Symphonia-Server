@@ -31,6 +31,7 @@ class SendClosingReminderServiceTest extends UnitTest {
                     10L,
                     "모임",
                     LocalDateTime.of(2026, 12, 6, 12, 0),
+                    true,
                     NotificationType.RECORDING_CLOSES_IN_24_HOURS);
     private static final ClosingReminderCommand REMINDER = ClosingReminderCommand.from(COMMAND);
 
@@ -56,6 +57,27 @@ class SendClosingReminderServiceTest extends UnitTest {
 
             // then
             then(sendNotificationUseCase).shouldHaveNoInteractions();
+        }
+
+        @Test
+        @DisplayName("모임의 연장 여부를 담아 모임장에게 보낸다")
+        void shouldSendWithRecordingExtendedToHost() {
+            // given
+            givenSendResult(PushResult.DELIVERED);
+
+            // when
+            service.send(COMMAND);
+
+            // then
+            then(sendNotificationUseCase)
+                    .should()
+                    .send(
+                            new SendNotificationCommand(
+                                    1L,
+                                    NotificationType.RECORDING_CLOSES_IN_24_HOURS,
+                                    10L,
+                                    "모임",
+                                    true));
         }
 
         @Test

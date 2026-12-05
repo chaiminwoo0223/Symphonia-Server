@@ -27,7 +27,11 @@ public class SendNotificationService implements SendNotificationUseCase {
     @Override
     public SendNotificationResult send(SendNotificationCommand command) {
         PushMessage message =
-                new PushMessage(command.type(), command.gatheringId(), command.gatheringName());
+                new PushMessage(
+                        command.type(),
+                        command.gatheringId(),
+                        command.gatheringName(),
+                        command.recordingExtended());
 
         List<PushResult> results =
                 getDeviceTokensUseCase.getByMemberId(command.memberId()).deviceTokens().stream()

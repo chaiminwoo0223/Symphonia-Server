@@ -9,6 +9,7 @@ public record SendClosingReminderCommand(
         Long gatheringId,
         String gatheringName,
         LocalDateTime recordingClosesAt,
+        boolean recordingExtended,
         NotificationType type) {
     public static SendClosingReminderCommand from(ClosingRemindersResult.Reminder reminder) {
         return new SendClosingReminderCommand(
@@ -16,6 +17,7 @@ public record SendClosingReminderCommand(
                 reminder.gatheringId(),
                 reminder.gatheringName(),
                 reminder.recordingClosesAt(),
+                reminder.recordingExtended(),
                 reminder.type());
     }
 }
