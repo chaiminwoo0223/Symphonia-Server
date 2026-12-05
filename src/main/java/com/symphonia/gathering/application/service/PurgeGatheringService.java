@@ -1,6 +1,7 @@
 package com.symphonia.gathering.application.service;
 
 import com.symphonia.common.annotation.CommandService;
+import com.symphonia.gathering.application.event.GatheringPurgedEvent;
 import com.symphonia.gathering.application.usecase.PurgeGatheringUseCase;
 import com.symphonia.gathering.domain.entity.Settlement;
 import com.symphonia.gathering.domain.policy.GatheringPolicy;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 
 // 모임 개인정보의 파기 시각이 지나면 데이터 키를 먼저 지우고, 그다음 모임의 행을 모두 지운다(#128).
 // 데이터 키를 지울 때는 모임과 정산 건만 잠근다.
@@ -34,6 +36,7 @@ public class PurgeGatheringService implements PurgeGatheringUseCase {
     private final GatheringPairingRepository gatheringPairingRepository;
     private final SettlementRepository settlementRepository;
     private final RecordPairingSelectionUseCase recordPairingSelectionUseCase;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     // 고른 뒤 분담금이 미입금으로 되돌아갔을 수 있으므로, 잠근 뒤 파기 시각을 다시 판단한다.
@@ -91,6 +94,7 @@ public class PurgeGatheringService implements PurgeGatheringUseCase {
         gatheringJoinTokenRepository.deleteAllByGatheringId(gatheringId);
         boolean pairingDeleted = gatheringPairingRepository.deleteByGatheringId(gatheringId);
         gatheringRepository.delete(gatheringId);
+        eventPublisher.publishEvent(new GatheringPurgedEvent(gatheringId));
 
         return pairingDeleted;
     }

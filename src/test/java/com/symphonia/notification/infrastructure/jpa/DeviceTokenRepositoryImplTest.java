@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.symphonia.RepositoryTest;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,27 @@ class DeviceTokenRepositoryImplTest extends RepositoryTest {
 
             // then
             assertThat(result).containsExactly(DEVICE_TOKEN);
+        }
+    }
+
+    @Nested
+    @DisplayName("findMemberIdsHavingToken 메서드는")
+    class FindMemberIdsHavingToken {
+
+        @Test
+        @DisplayName("토큰이 있는 회원만 한 번씩 반환한다")
+        void shouldReturnOnlyMembersHavingToken() {
+            // given
+            deviceTokenRepository.save(DEVICE_TOKEN, MEMBER_ID);
+            deviceTokenRepository.save(OTHER_DEVICE_TOKEN, MEMBER_ID);
+
+            // when
+            Set<Long> result =
+                    deviceTokenRepository.findMemberIdsHavingToken(
+                            List.of(MEMBER_ID, OTHER_MEMBER_ID));
+
+            // then
+            assertThat(result).containsExactly(MEMBER_ID);
         }
     }
 

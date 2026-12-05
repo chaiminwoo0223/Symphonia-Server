@@ -17,3 +17,8 @@ gathering:
   # 테스트는 시각을 고정해 UseCase를 직접 부르므로 파기 스윕을 띄우지 않는다.
   purge:
     enabled: false
+
+# 테스트는 UseCase를 직접 부르므로 마감 임박 알림 스케줄러를 띄우지 않는다.
+notification:
+  closing-reminder:
+    enabled: false

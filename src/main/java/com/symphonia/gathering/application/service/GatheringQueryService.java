@@ -2,10 +2,12 @@ package com.symphonia.gathering.application.service;
 
 import com.symphonia.common.annotation.QueryService;
 import com.symphonia.gathering.application.dto.query.GetGatheringParticipantsQuery;
+import com.symphonia.gathering.application.dto.result.ClosingGatheringsResult;
 import com.symphonia.gathering.application.dto.result.GatheringParticipantResult;
 import com.symphonia.gathering.application.dto.result.GatheringResult;
 import com.symphonia.gathering.application.dto.result.HostedGatheringResult;
 import com.symphonia.gathering.application.dto.result.OngoingGatheringsResult;
+import com.symphonia.gathering.application.usecase.GetClosingGatheringsUseCase;
 import com.symphonia.gathering.application.usecase.GetExpiredGatheringsUseCase;
 import com.symphonia.gathering.application.usecase.GetGatheringParticipantsUseCase;
 import com.symphonia.gathering.application.usecase.GetGatheringUseCase;
@@ -21,6 +23,7 @@ import com.symphonia.gathering.domain.repository.GatheringRetentionRepository;
 import com.symphonia.gathering.domain.vo.GatheringRetention;
 import com.symphonia.gathering.domain.vo.JoinClosedReason;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -35,13 +38,22 @@ public class GatheringQueryService
                 GetGatheringParticipantsUseCase,
                 GetOngoingGatheringsUseCase,
                 GetHostedGatheringsUseCase,
-                GetExpiredGatheringsUseCase {
+                GetExpiredGatheringsUseCase,
+                GetClosingGatheringsUseCase {
     private final GatheringRepository gatheringRepository;
     private final GatheringJoinTokenRepository gatheringJoinTokenRepository;
     private final GatheringRetentionRepository gatheringRetentionRepository;
     private final Clock clock;
 
     // 파기 시각이 지난 모임은 물리 삭제 전이라도 참여 토큰을 찾지 못한 것으로 본다. 삭제 뒤의 응답과 같게 하기 위해서다.
+    @Override
+    public ClosingGatheringsResult getClosingWithin(Duration within) {
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        return ClosingGatheringsResult.from(
+                gatheringRepository.findAllUnsettledClosingBetween(now, now.plus(within)));
+    }
+
     @Override
     public GatheringResult getByJoinToken(String joinToken) {
         LocalDateTime now = LocalDateTime.now(clock);

@@ -44,6 +44,9 @@ public enum GatheringPolicy {
     // 더치페이 모임이 20명을 넘는 경우는 드물다. 이미 넘은 모임은 줄이지 않고 새 참여만 막는다.
     public static final int MAX_PARTICIPANT_COUNT = 20;
 
+    // 결제자 혼자서는 나눌 상대가 없으므로, 정산할 수 있는 모임은 참여자가 이 수 이상이다.
+    public static final int MIN_SETTLEABLE_PARTICIPANT_COUNT = 2;
+
     public static boolean isWithinRecordingPeriod(
             LocalDateTime recordingClosesAt, LocalDateTime now) {
         return now.isBefore(recordingClosesAt);
@@ -68,9 +71,11 @@ public enum GatheringPolicy {
 
     public static LocalDateTime recordingClosesAt(
             LocalDateTime openedAt, boolean recordingExtended) {
-        LocalDateTime closesAt = openedAt.plus(RECORDING_PERIOD);
+        return openedAt.plus(recordingPeriod(recordingExtended));
+    }
 
-        return recordingExtended ? closesAt.plus(RECORDING_EXTENSION) : closesAt;
+    public static Duration recordingPeriod(boolean recordingExtended) {
+        return recordingExtended ? RECORDING_PERIOD.plus(RECORDING_EXTENSION) : RECORDING_PERIOD;
     }
 
     public static void validateJoinable(LocalDateTime recordingClosesAt, LocalDateTime now) {
