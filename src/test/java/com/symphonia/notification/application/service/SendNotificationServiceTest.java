@@ -8,6 +8,7 @@ import com.symphonia.UnitTest;
 import com.symphonia.notification.application.dto.command.SendNotificationCommand;
 import com.symphonia.notification.application.dto.result.DeviceTokensResult;
 import com.symphonia.notification.application.dto.result.SendNotificationResult;
+import com.symphonia.notification.application.recorder.NotificationMetricRecorder;
 import com.symphonia.notification.application.usecase.DeleteDeviceTokenUseCase;
 import com.symphonia.notification.application.usecase.GetDeviceTokensUseCase;
 import com.symphonia.notification.domain.client.PushClient;
@@ -38,6 +39,7 @@ class SendNotificationServiceTest extends UnitTest {
     @Mock private GetDeviceTokensUseCase getDeviceTokensUseCase;
     @Mock private DeleteDeviceTokenUseCase deleteDeviceTokenUseCase;
     @Mock private PushClient pushClient;
+    @Mock private NotificationMetricRecorder notificationMetricRecorder;
 
     @Nested
     @DisplayName("send 메서드는")
@@ -59,6 +61,7 @@ class SendNotificationServiceTest extends UnitTest {
             // then
             assertThat(result.pushResult()).isEqualTo(PushResult.DELIVERED);
             then(pushClient).should().send("alive", MESSAGE);
+            then(notificationMetricRecorder).should().recordSent(NotificationType.SHARES_SENT);
             then(deleteDeviceTokenUseCase).should().delete("expired");
             then(deleteDeviceTokenUseCase).shouldHaveNoMoreInteractions();
         }
@@ -77,6 +80,7 @@ class SendNotificationServiceTest extends UnitTest {
 
             // then
             assertThat(result.pushResult()).isEqualTo(PushResult.UNKNOWN);
+            then(notificationMetricRecorder).shouldHaveNoInteractions();
         }
     }
 }

@@ -85,7 +85,12 @@ gathering:
   purge:
     interval: 1h
 
-# 기록 마감 임박 알림의 대상을 찾는 주기다.
+# FCM_ENABLED가 true가 아니면 알림을 보내지 않고 로그만 남긴다. true인데 서비스 계정 키를 읽지 못하면 기동하지 않는다.
+# FCM_SERVICE_ACCOUNT는 서비스 계정 키 JSON 파일을 base64로 인코딩한 값이다.
+# closing-reminder.interval은 기록 마감 임박 알림의 대상을 찾는 주기다.
 notification:
+  fcm:
+    enabled: ${FCM_ENABLED:false}
+    service-account: ${FCM_SERVICE_ACCOUNT:}
   closing-reminder:
     interval: 5m

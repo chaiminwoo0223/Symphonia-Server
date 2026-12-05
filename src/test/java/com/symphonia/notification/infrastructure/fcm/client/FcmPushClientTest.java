@@ -1,0 +1,179 @@
+package com.symphonia.notification.infrastructure.fcm.client;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import com.google.auth.oauth2.AccessToken;
+import com.google.auth.oauth2.GoogleCredentials;
+import com.symphonia.UnitTest;
+import com.symphonia.notification.domain.vo.NotificationType;
+import com.symphonia.notification.domain.vo.PushMessage;
+import com.symphonia.notification.domain.vo.PushResult;
+import com.symphonia.notification.infrastructure.fcm.config.FcmConfig;
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.time.Duration;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+@DisplayName("FcmPushClient 단위 테스트")
+class FcmPushClientTest extends UnitTest {
+
+    private static final String SEND_URI = "https://fcm.test/v1/projects/test/messages:send";
+    private static final String DEVICE_TOKEN = "device-token";
+    private static final PushMessage MESSAGE =
+            new PushMessage(NotificationType.SHARES_SENT, 10L, "금요일 저녁");
+    private static final GoogleCredentials CREDENTIALS =
+            GoogleCredentials.create(new AccessToken("access-token", null));
+
+    private MockRestServiceServer mockServer;
+    private FcmPushClient fcmPushClient;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder();
+        mockServer = MockRestServiceServer.bindTo(builder).build();
+        fcmPushClient = new FcmPushClient(builder.build(), CREDENTIALS, SEND_URI);
+    }
+
+    @Nested
+    @DisplayName("send 메서드는")
+    class Send {
+
+        @Test
+        @DisplayName("모임 이름과 문구, 알림 종류와 모임 id, 태그와 채널을 담아 보낸다")
+        void shouldSendMessageWithDataTagAndChannel() {
+            // given
+            mockServer
+                    .expect(requestTo(SEND_URI))
+                    .andExpect(method(HttpMethod.POST))
+                    .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer access-token"))
+                    .andExpect(
+                            content()
+                                    .json(
+                                            """
+                                            {"message":{
+                                              "token":"device-token",
+                                              "notification":{"title":"금요일 저녁",
+                                                "body":"송금했다고 알렸어요. 확인해 주세요"},
+                                              "data":{"type":"SHARES_SENT","gatheringId":"10"},
+                                              "android":{"notification":{
+                                                "tag":"shares-sent:10","channelId":"shares-sent"}}}}
+                                            """))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+            // when
+            PushResult result = fcmPushClient.send(DEVICE_TOKEN, MESSAGE);
+
+            // then
+            assertThat(result).isEqualTo(PushResult.DELIVERED);
+            mockServer.verify();
+        }
+
+        @Test
+        @DisplayName("FCM이 UNREGISTERED라고 응답하면 만료된 토큰으로 알린다")
+        void shouldReturnTokenExpiredWhenUnregistered() {
+            // given
+            mockServer
+                    .expect(requestTo(SEND_URI))
+                    .andRespond(
+                            withStatus(HttpStatus.NOT_FOUND)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .body(
+                                            """
+                                            {"error":{"details":[{"errorCode":"UNREGISTERED"}]}}
+                                            """));
+
+            // when
+            PushResult result = fcmPushClient.send(DEVICE_TOKEN, MESSAGE);
+
+            // then
+            assertThat(result).isEqualTo(PushResult.TOKEN_EXPIRED);
+        }
+
+        @Test
+        @DisplayName("UNREGISTERED가 아닌 404는 토큰을 만료로 보지 않고 실패로 알린다")
+        void shouldReturnFailedWhenNotFoundWithoutUnregistered() {
+            // given
+            mockServer.expect(requestTo(SEND_URI)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+            // when
+            PushResult result = fcmPushClient.send(DEVICE_TOKEN, MESSAGE);
+
+            // then
+            assertThat(result).isEqualTo(PushResult.FAILED);
+        }
+
+        @Test
+        @DisplayName("FCM이 오류로 응답하면 실패로 알린다")
+        void shouldReturnFailedWhenServerError() {
+            // given
+            mockServer.expect(requestTo(SEND_URI)).andRespond(withServerError());
+
+            // when
+            PushResult result = fcmPushClient.send(DEVICE_TOKEN, MESSAGE);
+
+            // then
+            assertThat(result).isEqualTo(PushResult.FAILED);
+        }
+    }
+
+    // 실제 요청 팩토리가 던지는 예외로 판정해야 하므로 로컬 소켓을 열어 확인한다.
+    @Nested
+    @DisplayName("send 메서드는 네트워크 오류에서")
+    class SendOverNetwork {
+
+        @Test
+        @DisplayName("연결하지 못하면 실패로 알린다")
+        void shouldReturnFailedWhenConnectionRefused() throws IOException {
+            // given
+            int closedPort;
+            try (ServerSocket socket = new ServerSocket(0)) {
+                closedPort = socket.getLocalPort();
+            }
+            FcmPushClient client = clientFor(closedPort);
+
+            // when
+            PushResult result = client.send(DEVICE_TOKEN, MESSAGE);
+
+            // then
+            assertThat(result).isEqualTo(PushResult.FAILED);
+        }
+
+        @Test
+        @DisplayName("보낸 뒤 응답을 받지 못하면 알 수 없음으로 알린다")
+        void shouldReturnUnknownWhenResponseTimesOut() throws IOException {
+            // given
+            try (ServerSocket silentServer = new ServerSocket(0)) {
+                FcmPushClient client = clientFor(silentServer.getLocalPort());
+
+                // when
+                PushResult result = client.send(DEVICE_TOKEN, MESSAGE);
+
+                // then
+                assertThat(result).isEqualTo(PushResult.UNKNOWN);
+            }
+        }
+
+        private FcmPushClient clientFor(int port) {
+            return new FcmPushClient(
+                    FcmConfig.fcmRestClient(Duration.ofSeconds(1), Duration.ofMillis(300)),
+                    CREDENTIALS,
+                    "http://localhost:" + port + "/messages:send");
+        }
+    }
+}

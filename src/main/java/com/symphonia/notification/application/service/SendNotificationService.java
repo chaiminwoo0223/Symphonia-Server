@@ -2,6 +2,7 @@ package com.symphonia.notification.application.service;
 
 import com.symphonia.notification.application.dto.command.SendNotificationCommand;
 import com.symphonia.notification.application.dto.result.SendNotificationResult;
+import com.symphonia.notification.application.recorder.NotificationMetricRecorder;
 import com.symphonia.notification.application.usecase.DeleteDeviceTokenUseCase;
 import com.symphonia.notification.application.usecase.GetDeviceTokensUseCase;
 import com.symphonia.notification.application.usecase.SendNotificationUseCase;
@@ -21,6 +22,7 @@ public class SendNotificationService implements SendNotificationUseCase {
     private final GetDeviceTokensUseCase getDeviceTokensUseCase;
     private final DeleteDeviceTokenUseCase deleteDeviceTokenUseCase;
     private final PushClient pushClient;
+    private final NotificationMetricRecorder notificationMetricRecorder;
 
     @Override
     public SendNotificationResult send(SendNotificationCommand command) {
@@ -32,7 +34,12 @@ public class SendNotificationService implements SendNotificationUseCase {
                         .map(deviceToken -> sendTo(deviceToken, message))
                         .toList();
 
-        return SendNotificationResult.of(PushResult.combine(results));
+        PushResult result = PushResult.combine(results);
+        Optional.of(command.type())
+                .filter(_ -> result == PushResult.DELIVERED)
+                .ifPresent(notificationMetricRecorder::recordSent);
+
+        return SendNotificationResult.of(result);
     }
 
     private PushResult sendTo(String deviceToken, PushMessage message) {
