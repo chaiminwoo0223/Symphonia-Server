@@ -20,4 +20,4 @@ log "app을 적용합니다"
 tf_init app
 tf app apply
 
-log "완료했습니다. DuckDNS의 IP를 $(tf persistent output -raw app_ip)로 바꾼 뒤 deploy.sh를 실행하세요"
+log "완료했습니다. DuckDNS의 IP를 $(tf persistent output -raw app_ip)로 바꾼 뒤 deploy.sh를 실행하세요. GitHub Actions 배포를 쓰려면 sync-github.sh도 실행하세요"

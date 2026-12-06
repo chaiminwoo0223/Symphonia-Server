@@ -3,5 +3,6 @@
 }
 
 {$APP_DOMAIN} {
-	reverse_proxy app:8080
+	# 활성 색상의 reverse_proxy 한 줄이다. 배포 스크립트가 이 파일을 바꾸고 Caddy를 reload해 요청을 끊지 않고 전환한다.
+	import /etc/caddy/active-upstream.caddy
 }

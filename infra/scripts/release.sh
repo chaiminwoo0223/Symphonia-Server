@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Artifact Registry에 있는 이미지를 VM에 배포한다. 새 버전을 유휴 색상으로 띄워 헬스를 확인한 뒤 요청을 넘기므로 앱이 끊기지 않는다.
+# 사용법: release.sh <이미지 태그>
+#   DB_URL, DB_USERNAME, SERVER_CA_FILE을 지정하면 VM의 DB 접속 값을 바꾼다(로컬 deploy.sh). 지정하지 않으면 이전 배포의 값을 그대로 쓴다(GitHub Actions).
+source "$(dirname "$0")/common.sh"
+
+tag="${1:?사용법: release.sh <이미지 태그>}"
+image="${IMAGE_REPOSITORY}:${tag}"
+
+# 없는 이미지를 지정하면 VM에 접속하기 전에 멈춘다. 되돌릴 때 태그를 잘못 입력한 경우도 여기서 걸린다.
+gc artifacts docker images describe "$image" > /dev/null 2>&1 ||
+    die "Artifact Registry에 이미지가 없습니다: ${image}"
+
+wait_for_vm
+
+files=("${ROOT}/deploy/dev/compose.yaml" "${ROOT}/deploy/dev/Caddyfile" "${ROOT}/deploy/dev/remote.sh" "${INFRA}/secrets.txt")
+settings=()
+if [ -n "${DB_URL:-}" ]; then
+    [ -n "${DB_USERNAME:-}" ] && [ -n "${SERVER_CA_FILE:-}" ] || die "DB_URL을 지정하면 DB_USERNAME과 SERVER_CA_FILE도 필요합니다"
+    # 연결 풀 크기는 DB 사양을 바꿀 때만 지정한다. 비워 두면 앱의 기본값을 쓴다.
+    case "${DB_POOL_SIZE:-}" in *[!0-9]*) die "DB_POOL_SIZE는 숫자여야 합니다: ${DB_POOL_SIZE}" ;; esac
+    files+=("$SERVER_CA_FILE")
+    settings=("'${DB_URL}'" "'${DB_USERNAME}'" "'${ACME_CA:-}'" "'${DB_POOL_SIZE:-}'")
+fi
+
+upload "${files[@]}"
+vm_ssh "sudo bash /tmp/mariajou-upload/remote.sh deploy '${PROJECT_ID}' '${image}' ${settings[*]:-}"

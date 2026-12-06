@@ -1,0 +1,76 @@
+name: Deploy Dev
+
+on:
+  # develop push의 CI가 성공한 뒤에만 배포한다. ci.yml의 cancel-in-progress가 진행 중인 배포를 취소하지 못하게 워크플로를 분리했다.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+  # Artifact Registry에 있는 이전 이미지로 되돌린다.
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 되돌릴 이미지 태그(배포했던 커밋 SHA 앞 7자리). `gcloud artifacts docker tags list`로 확인한다.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# 배포는 순서대로 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # fork의 pull_request가 끝난 CI는 배포하지 않는다. push 이벤트의 CI만 통과시킨다.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 프로젝트와 인증 변수는 environment의 변수다. infra/scripts/sync-github.sh가 맞춘다.
+    environment: dev
+    permissions:
+      contents: read
+      # Workload Identity Federation이 쓰는 OIDC 토큰을 발급받는다.
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # CI를 통과한 커밋을 배포한다. 그 사이에 develop에 커밋이 더 쌓여도 검증하지 않은 코드가 나가지 않는다.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: 이미지 태그 결정
+        id: image
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            [[ "$INPUT_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::이미지 태그는 커밋 SHA(소문자 16진수 7~40자)여야 합니다"; exit 1; }
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 이미지 빌드와 push
+        if: steps.image.outputs.build == 'true'
+        run: ./infra/scripts/build-push.sh "${{ steps.image.outputs.tag }}"
+
+      - name: VM에 배포
+        run: ./infra/scripts/release.sh "${{ steps.image.outputs.tag }}"

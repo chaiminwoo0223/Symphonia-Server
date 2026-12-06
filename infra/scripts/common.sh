@@ -9,6 +9,9 @@ ZONE="${ZONE:-asia-northeast3-a}"
 NAME="mariajou-dev"
 STATE_BUCKET="${PROJECT_ID}-tfstate"
 APP_VM="${NAME}-app"
+REGISTRY="${REGION}-docker.pkg.dev"
+# persistent의 image_repository 출력과 같은 값이다. Terraform 상태 없이도 GitHub Actions가 이미지 주소를 알 수 있다.
+IMAGE_REPOSITORY="${REGISTRY}/${PROJECT_ID}/${NAME}/symphonia"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 INFRA="${ROOT}/infra"
