@@ -2,7 +2,7 @@
 
 pairing 도메인의 `GET /api/v1/pairings/recommendations`를 대상으로 한 K6 부하테스트 스크립트다. 도구 선정 근거와 1차 범위 결정은 `.claude/skills/testing/SKILL.md`의 "부하테스트" 절(이슈 #70)에 있다.
 
-현재는 로컬과 dev 프로파일 환경에서 스크립트를 실행하고 콘솔 요약으로 결과를 확인하는 범위까지만 다룬다. GCP 실행 위치와 Grafana Alloy 연동은 인프라 협의 후 별도 이슈에서 다룬다.
+로컬에서는 콘솔 요약으로 결과를 확인한다. dev에서는 k6 VM에서 실행하고, 결과를 서버 지표와 같은 Grafana Cloud로 보낸다(이슈 #196). 절차는 아래 "dev에서 실행하고 결과 보내기"에 있다.
 
 ## 사전 준비
 
@@ -57,7 +57,7 @@ k6 run --summary-export=k6/results/recommend-baseline.json k6/recommend.js
 
 `POST /api/v1/participants`와 `GET /api/v1/shares`를 같은 모임에 동시에 요청한다(이슈 #125). 두 API는 모임을 읽을 때 참여자 전원의 이름과 휴대폰을 복호화한다. 참여자가 늘어나는 동안 응답 시간이 기준을 넘으면 `architecture` 스킬 `gathering.md`의 참여자 전체 복호화 결정을 재검토한다.
 
-모임 열기에는 회원 JWT가 필요하다. 로그인은 소셜 SDK 토큰이 있어야 해서, setup에서 서버와 같은 `JWT_SECRET`으로 액세스 토큰을 직접 서명한다. 서버를 띄운 셸에서 `.env`를 불러왔다면 같은 셸에서 실행한다.
+모임 열기에는 회원 JWT가 필요하다. 로그인은 소셜 SDK 토큰이 있어야 해서, setup에서 서버와 같은 `JWT_SECRET`으로 액세스 토큰을 직접 서명한다. 서버를 띄운 셸에서 `.env`를 불러왔다면 같은 셸에서 실행한다. 참여 요청에는 구글 ID 토큰도 필요하므로 먼저 아래 "구글 ID 토큰"의 준비를 마친다.
 
 ```bash
 k6 run -e JWT_SECRET="$JWT_SECRET" k6/gathering.js
@@ -80,7 +80,7 @@ k6 run -e JWT_SECRET="$JWT_SECRET" k6/gathering.js
 
 카카오톡 방에 공유된 모임 링크로 참여 요청(`POST /api/v1/participants`)이 한꺼번에 몰리는 경우를 재현한다(이슈 #129). 참여 요청은 `X-Join-Token` 헤더로 인증 없이 들어오고, 같은 모임의 참여는 모임 행 잠금으로 한 줄로 처리된다.
 
-prod와 같은 사양의 dev에서만 실행한다. 로컬 결과는 임계값의 근거로 쓰지 않고, 스크립트가 끝까지 도는지 확인하는 데만 쓴다. 모임 열기에 회원 JWT가 필요하므로 서버와 같은 `JWT_SECRET`을 넘긴다.
+prod와 같은 사양의 dev에서만 실행한다. 로컬 결과는 임계값의 근거로 쓰지 않고, 스크립트가 끝까지 도는지 확인하는 데만 쓴다. 모임 열기에 회원 JWT가 필요하므로 서버와 같은 `JWT_SECRET`을 넘기고, 참여 요청에는 구글 ID 토큰이 필요하므로 아래 "구글 ID 토큰"을 따른다. dev에서는 `loadgen.sh run`이 이 값들을 모두 채운다.
 
 ```bash
 k6 run -e BASE_URL=https://dev.symphonia.example.com -e JWT_SECRET="$JWT_SECRET" k6/gathering-join-spike.js
@@ -100,3 +100,66 @@ k6 run -e BASE_URL=https://dev.symphonia.example.com -e JWT_SECRET="$JWT_SECRET"
 | `participants_within_limit` | `rate == 1` | 참여자가 20명을 넘지 않는다 |
 | `participants_at_limit` | `rate == 1` | 요청이 남은 자리보다 훨씬 많으므로 정확히 20명이다 |
 | `rejected_for_other_reason` | `rate == 0` | 400이 상한 초과가 아닌 다른 이유로 거절된 요청이 없다 |
+
+## 구글 ID 토큰
+
+`gathering.js`와 `gathering-join-spike.js`의 참여 요청은 구글 ID 토큰(`googleIdToken`)이 필요하고, 참여자마다 다른 계정이어야 한다. 진짜 구글 로그인으로는 계정 수십 개의 토큰을 반복해서 만들 수 없어서, 임시 키로 서명한 토큰을 쓰고 앱은 같은 키의 공개 키(JWKS)로 검증한다.
+
+- 앱의 검증 코드는 그대로다. 서명, `iss`, `aud`, `exp`를 운영과 같은 코드가 검사한다. 바뀌는 것은 공개 키를 읽는 주소(`GOOGLE_JWKS_URI`) 하나뿐이다. 운영 코드에 검증을 건너뛰는 경로는 없다.
+- `k6/test-jwks.sh`가 임시 RSA 키(`private.pem`)와 JWKS(`public/jwks.json`)를 만든다. `k6/lib/google-id-token.js`가 `private.pem`으로 RS256 서명한 토큰을 만들고, `name`과 `email` 클레임도 담는다. 앱이 둘이 비어 있으면 거절하기 때문이다.
+- 확인한 k6 버전은 2.3.0이다. 스크립트 안에서 `crypto.subtle`로 서명하고 `setup`과 시나리오 함수가 `async`다.
+- `GOOGLE_JWKS_URI`는 dev의 부하 테스트에서만 쓴다. prod에는 설정하지 않는다.
+
+로컬 서버로 실행하려면 JWKS를 만들어 서빙하고, 서버가 그 주소를 읽게 한 뒤 스크립트에 키 파일과 `aud`를 넘긴다.
+
+```bash
+./k6/test-jwks.sh /tmp/k6-jwks
+(cd /tmp/k6-jwks/public && python3 -m http.server 8000 --bind 127.0.0.1) &
+
+set -a; source .env; set +a
+GOOGLE_JWKS_URI=http://127.0.0.1:8000/jwks.json ./gradlew bootRun
+
+k6 run -e JWT_SECRET="$JWT_SECRET" -e GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+    -e GOOGLE_TEST_KEY_FILE=/tmp/k6-jwks/private.pem k6/gathering.js
+```
+
+## dev에서 실행하고 결과 보내기
+
+k6는 앱과 CPU를 나눠 쓰지 않게 별도 VM(`infra/loadgen`)에서 실행한다. 사용자가 없는 시간에 실행하고, 끝나면 VM을 지운다. 사전 준비(Grafana Cloud 스택과 토큰 등록)는 `infra/README.md`의 "지표"를 따른다.
+
+```bash
+export PROJECT_ID=<프로젝트 ID>
+./infra/scripts/loadgen.sh up                       # k6 VM 생성. 테스트 JWKS 서버와 호스트 지표 수집이 함께 시작된다
+./infra/scripts/loadtest-auth.sh on                 # 앱이 테스트 JWKS로 구글 ID 토큰을 검증하도록 블루그린 배포로 바꾼다
+./infra/scripts/loadgen.sh run gathering-join-spike.js
+./infra/scripts/loadtest-auth.sh off                # 구글 JWKS로 되돌린다
+# Cloud SQL 지표는 최대 165초 늦게 보이므로 테스트 뒤 5분 이상 기다린 다음 지운다
+./infra/scripts/loadgen.sh down
+```
+
+- `loadtest-auth.sh off`를 하지 않으면 dev의 실제 구글 로그인이 실패한다. `loadgen.sh down`은 이 값이 남아 있으면 지우지 않고 멈춘다.
+- `recommend.js`는 구글 ID 토큰이 필요 없으므로 `loadtest-auth.sh`를 건너뛴다. 대상 주소는 `BASE_URL` 환경변수로 바꾼다(기본값은 `https://mariajou.duckdns.org`).
+- 결과는 k6의 `experimental-prometheus-rw` 출력으로 Grafana Cloud에 바로 보낸다. `k6-run`이 `K6_PROMETHEUS_RW_SERVER_URL`, `K6_PROMETHEUS_RW_USERNAME`, `K6_PROMETHEUS_RW_PASSWORD`를 Secret Manager에서 읽어 넘기고, `K6_PROMETHEUS_RW_TREND_STATS`를 `p(95),p(99)`로 지정한다. 실행마다 `testid` 태그(스크립트 이름과 시각)가 붙는다.
+- Alloy를 거치는 경로(`prometheus.receive_http`)는 문서로 확인하지 못해 쓰지 않았다. k6 VM의 Alloy는 호스트 CPU, 메모리, swap, 부하만 보낸다.
+- k6 지표의 `name` 태그는 요청 경로로 고정한다. 기본값은 URL이라 `recommend.js`처럼 쿼리 문자열이 매번 다르면 요청마다 새 시리즈가 생긴다. 로컬에서 목 서버로 짧게 돌려 보니 고정 전 22,835종이던 `name`이 1종이 됐다. 무료 플랜의 활성 시리즈 한도는 1만 개다.
+
+## 지표 이상 판단 기준
+
+서버가 무너졌을 때 원인이 앱, DB, Redis, 부하 생성기 중 어디인지 같은 시간축에서 가른다. 아래 값은 현재 설정에서 계산한 기준이고, GCP에서 측정한 뒤 재조정한다.
+
+| 지표 | 이상으로 보는 값 | 가리키는 곳 |
+|---|---|---|
+| k6 VM의 CPU | 80% 초과가 계속된다 | 부하 생성기가 한계다. 이 구간의 k6 응답 시간은 신뢰하지 않는다 |
+| k6 `dropped_iterations` | 0이 아니다 | k6 VU가 모자란다. 앱의 한계가 아니다 |
+| 서버 p99(`http_server_requests`)와 k6 p99 | k6가 서버보다 훨씬 높다 | 요청이 서버에 닿기 전에 막힌다. 부하 생성기나 네트워크, Caddy를 본다 |
+| `hikaricp_connections_pending` | 0보다 큰 상태가 10초 이상 간다 | 커넥션 풀 고갈이다. `active`가 `max`(`DB_POOL_SIZE` 기본 8)에 붙어 있는지 함께 본다 |
+| `tomcat_threads_busy_threads` | `config_max_threads`(기본 200)의 90% 이상 | 요청 스레드 포화다 |
+| 앱 VM의 CPU | 80% 초과가 계속된다 | 앱 CPU가 한계다 |
+| swap(`node_vmstat_pswpin`, `pswpout`) | 계속 0이 아니다 | 앱 VM의 메모리 부족이다. `infra.md`의 e2-medium 전환 조건이다 |
+| `jvm_gc_pause_seconds_sum`의 1분 증가율 | 0.1초/초 초과 | GC가 시간의 10% 이상을 쓴다. 힙(`-Xmx384m`)을 본다 |
+| `redis_memory_used_bytes` | `maxmemory`(128MiB)의 80% 이상 | 가득 차면 `noeviction`이라 리프레시 토큰 저장이 실패한다 |
+| `symphonia_catalog_cache_lookups_total{result="error"}` | 0보다 크다 | Redis를 읽지 못해 DB로 간다. `miss`는 24시간 만료 뒤 첫 요청에만 정상이다 |
+| Cloud SQL 연결 수 | 20 초과 | `db-f1-micro`의 상한은 25다. 앱 두 색상이 겹치는 배포 중에는 두 배로 계산한다 |
+| Cloud SQL CPU | 80% 초과가 계속된다 | DB가 병목이다 |
+
+대시보드 JSON은 `infra/grafana/dashboard.json`에 있고 Grafana의 Import로 가져온다. Cloud SQL 패널의 지표 이름은 GCP에서 실제로 수신되는지 아직 확인하지 못했다.

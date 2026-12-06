@@ -74,6 +74,6 @@ dev 데이터는 보존하지 않는다. 쓰지 않을 때는 전부 삭제한�
 
 ## 그 밖의 작업
 
-- 부하 생성기: `loadgen.sh up`과 `loadgen.sh down`을 쓴다. dev는 웹이 함께 쓰므로 사용자가 없는 시간에 테스트한다.
+- 부하 생성기: `loadgen.sh up`, `run`, `down`과 `loadtest-auth.sh on|off`를 쓴다. 순서와 구글 ID 토큰, 결과 전송은 `k6/README.md`의 "dev에서 실행하고 결과 보내기"를 따른다. dev는 웹이 함께 쓰므로 사용자가 없는 시간에 테스트한다. 테스트가 끝나면 `loadtest-auth.sh off`를 먼저 실행한다.
 - VM 접속: `gcloud compute ssh mariajou-dev-app --tunnel-through-iap --zone asia-northeast3-a --project "$PROJECT_ID"`
 - 사양 변경: `app`의 `machine_type`, `persistent`의 `db_tier`를 `TF_VAR_machine_type`, `TF_VAR_db_tier`로 바꾼다. DB 사양을 바꾸면 `DB_POOL_SIZE=<크기>`를 붙여 `deploy.sh`를 실행해 연결 풀 크기를 함께 조정한다. 지정하지 않으면 8이다.
