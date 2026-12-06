@@ -93,10 +93,17 @@ wait_for_vm() {
     done
 }
 
-# 로컬 파일을 VM의 /opt/mariajou 아래에 올린다. 인자는 로컬 경로 목록이다.
+# 로컬 파일을 VM의 실행별 임시 디렉터리에 올리고 그 경로를 REMOTE_UPLOAD_DIR에 담는다. 인자는 로컬 경로 목록이다.
+# 로컬과 GitHub Actions의 배포가 업로드를 잠금보다 먼저 실행하므로, 실행마다 디렉터리를 분리해 서로의 파일을 지우지 않게 한다.
 upload() {
-    # 로컬과 GitHub Actions는 다른 사용자로 접속하므로, 이전 배포가 남긴 디렉터리를 소유자와 무관하게 지운다.
-    vm_ssh 'sudo rm -rf /tmp/mariajou-upload && mkdir -m 700 /tmp/mariajou-upload'
+    REMOTE_UPLOAD_DIR="/tmp/mariajou-upload-$(date +%s)-$$-${RANDOM}"
+    # 로컬과 GitHub Actions는 다른 사용자로 접속하므로, 실패한 실행이 남긴 하루 지난 디렉터리를 소유자와 무관하게 지운다.
+    vm_ssh "sudo find /tmp -maxdepth 1 -name 'mariajou-upload-*' -mmin +1440 -exec rm -rf {} + ; mkdir -m 700 '${REMOTE_UPLOAD_DIR}'"
     gc compute scp --zone "$ZONE" --tunnel-through-iap --ssh-key-expire-after="$SSH_KEY_TTL" --recurse \
-        "$@" "${APP_VM}:/tmp/mariajou-upload/"
+        "$@" "${APP_VM}:${REMOTE_UPLOAD_DIR}/"
+}
+
+# 실행이 끝나거나 실패한 뒤 이번 실행의 업로드 디렉터리를 지운다. remote.sh가 이미 지웠다면 아무것도 하지 않는다.
+cleanup_upload() {
+    [ -z "${REMOTE_UPLOAD_DIR:-}" ] || vm_ssh "sudo rm -rf '${REMOTE_UPLOAD_DIR}'" > /dev/null 2>&1 || true
 }

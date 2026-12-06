@@ -3,7 +3,8 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/mariajou}"
-UPLOAD_DIR="${UPLOAD_DIR:-/tmp/mariajou-upload}"
+# infra/scripts의 upload가 실행마다 만든 디렉터리다. 다른 배포의 업로드와 섞이지 않게 기본값을 두지 않는다.
+UPLOAD_DIR="${UPLOAD_DIR:?UPLOAD_DIR가 필요합니다}"
 ENV_FILE="${APP_DIR}/dev.env"
 # 로컬 deploy.sh만 쓰는 DB 접속 값이다. GitHub Actions의 배포는 이 값을 다시 받지 않고 그대로 쓴다.
 SETTINGS_FILE="${APP_DIR}/settings.env"
@@ -246,6 +247,11 @@ deploy() {
     promote_caddyfile
     if ! route_to "$idle"; then
         restore_caddyfile
+        # compose up이 Caddy를 다시 만들었다면 새 컨테이너는 유휴 색상을 가리킨 채 시작했고, 실패한 reload는 그 설정을 바꾸지 않는다.
+        # 파일만 되돌려서는 실행 중인 Caddy가 이전 색상으로 돌아가지 않으므로, 되돌린 파일로 reload해 확인한 뒤에만 유휴 색상을 내린다.
+        if ! reload_caddy; then
+            die "Caddy 전환에 실패했고 실행 중인 Caddy를 이전 버전(${active:-없음})으로 되돌리지 못했습니다. 요청이 새 버전(${idle})으로 가고 있을 수 있어 내리지 않았습니다. Caddy를 확인하세요"
+        fi
         discard_idle "$idle"
         die "Caddy 전환에 실패해 이전 버전(${active:-없음})을 유지합니다"
     fi

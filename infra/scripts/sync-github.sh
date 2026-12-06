@@ -21,7 +21,7 @@ log "gh 계정 ${account}로 ${repo}의 dev environment를 맞춥니다"
 gh api -X PUT "repos/${repo}/environments/dev" --input - > /dev/null <<'JSON'
 {"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
 JSON
-policies="$(gh api "repos/${repo}/environments/dev/deployment-branch-policies" --jq '.branch_policies[].name')"
+policies="$(gh api "repos/${repo}/environments/dev/deployment-branch-policies" --jq '.branch_policies[] | select(.type == "branch") | .name')"
 if ! grep -qx "$branch" <<< "$policies"; then
     gh api -X POST "repos/${repo}/environments/dev/deployment-branch-policies" -f name="$branch" -f type=branch > /dev/null
 fi
