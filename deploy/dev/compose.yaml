@@ -18,6 +18,8 @@ x-app-environment: &app-environment
   JWT_SECRET: ${JWT_SECRET:?}
   KAKAO_APP_ID: ${KAKAO_APP_ID:?}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+  # 부하 테스트 동안만 k6 VM의 테스트 JWKS 주소로 바꾼다(infra/scripts/loadtest-auth.sh). 환경변수가 비어 있으면 Spring이 기본값 대신 빈 값을 쓰므로 구글 주소를 여기서도 기본값으로 둔다.
+  GOOGLE_JWKS_URI: ${GOOGLE_JWKS_URI:-https://www.googleapis.com/oauth2/v3/certs}
   NAVER_LOCAL_SEARCH_CLIENT_ID: ${NAVER_LOCAL_SEARCH_CLIENT_ID:?}
   NAVER_LOCAL_SEARCH_CLIENT_SECRET: ${NAVER_LOCAL_SEARCH_CLIENT_SECRET:?}
   GATHERING_MASTER_KEY: ${GATHERING_MASTER_KEY:?}

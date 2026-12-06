@@ -3,8 +3,8 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/mariajou}"
-# infra/scripts의 upload가 실행마다 만든 디렉터리다. 다른 배포의 업로드와 섞이지 않게 기본값을 두지 않는다.
-UPLOAD_DIR="${UPLOAD_DIR:?UPLOAD_DIR가 필요합니다}"
+# infra/scripts의 upload가 실행마다 만든 디렉터리다. 다른 배포의 업로드와 섞이지 않게 기본값을 두지 않고, 파일을 받는 명령(deploy, import)이 필요할 때 확인한다.
+UPLOAD_DIR="${UPLOAD_DIR:-}"
 ENV_FILE="${APP_DIR}/dev.env"
 # 로컬 deploy.sh만 쓰는 DB 접속 값이다. GitHub Actions의 배포는 이 값을 다시 받지 않고 그대로 쓴다.
 SETTINGS_FILE="${APP_DIR}/settings.env"
@@ -188,7 +188,10 @@ sync_caddy() {
     reload_caddy || echo "! Caddy를 설정 파일과 맞추지 못했습니다. 활성 색상이 실제 요청 경로와 다를 수 있습니다" >&2
 }
 
+require_upload_dir() { [ -n "$UPLOAD_DIR" ] || die "UPLOAD_DIR가 필요합니다"; }
+
 deploy() {
+    require_upload_dir
     local project="$1" image="$2" registry="${2%%/*}" active idle active_image blue_image green_image
     shift 2
     # 인자가 더 있으면 로컬 deploy.sh가 보낸 DB 접속 값이다. 없으면 이전 배포의 값을 그대로 쓴다.
@@ -284,6 +287,7 @@ deploy() {
 }
 
 import_catalog() {
+    require_upload_dir
     local data="${APP_DIR}/import-data"
     rm -rf "$data"
     install -d -m 755 "$data"
@@ -293,6 +297,22 @@ import_catalog() {
 
     compose run --rm import-catalog
     rm -rf "$data"
+}
+
+# 구글 ID 토큰을 검증할 JWKS 주소를 settings.env에 쓰거나(인자가 있을 때) 지운다(인자가 없을 때). 적용은 다음 배포부터다.
+# 로컬 deploy.sh가 DB 접속 값을 다시 쓰면 이 값도 사라져 구글 주소로 돌아가므로, 잊은 채로 남아도 안전한 쪽이다.
+set_jwks() {
+    local url="${1:-}"
+    [ -f "$SETTINGS_FILE" ] || die "settings.env가 없습니다. 이 VM에서 먼저 배포하세요"
+    case "$url" in *"'"*) die "작은따옴표가 든 주소는 쓸 수 없습니다" ;; esac
+    (
+        umask 077
+        {
+            grep -v '^GOOGLE_JWKS_URI=' "$SETTINGS_FILE" || true
+            [ -z "$url" ] || printf "GOOGLE_JWKS_URI='%s'\n" "$url"
+        } > "${SETTINGS_FILE}.tmp"
+    )
+    mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
 }
 
 # 로컬 deploy.sh와 GitHub Actions가 동시에 배포하면 같은 유휴 색상을 서로 다시 만든다. VM에서 배포는 하나만 실행한다.
@@ -321,7 +341,8 @@ main() {
     case "$command" in
         deploy) run_deploy "$@" ;;
         import) import_catalog ;;
-        *) die "사용법: remote.sh deploy|import" ;;
+        set-jwks) set_jwks "$@" ;;
+        *) die "사용법: remote.sh deploy|import|set-jwks" ;;
     esac
 }
 

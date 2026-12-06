@@ -1,0 +1,29 @@
+// k6 VM의 호스트 지표를 Grafana Cloud로 보낸다. 앱 VM의 deploy/dev/alloy/config.alloy와 같은 collector만 쓴다.
+// 부하 생성기가 한계에 닿았는지 보려면 앱의 지표가 아니라 이 VM의 CPU가 필요하다.
+// 연결 값은 시작 스크립트가 /etc/default/alloy에 환경변수로 쓴다.
+
+prometheus.remote_write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_METRICS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_METRICS_USERNAME")
+			password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+		}
+	}
+
+	external_labels = {
+		environment = "dev",
+	}
+}
+
+prometheus.exporter.unix "host" {
+	set_collectors = ["cpu", "meminfo", "vmstat", "loadavg"]
+}
+
+prometheus.scrape "host" {
+	targets         = prometheus.exporter.unix.host.targets
+	job_name        = "host"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
