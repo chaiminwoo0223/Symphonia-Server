@@ -6,11 +6,11 @@
 
 | 모듈 | 리소스 | 수명 |
 |---|---|---|
-| `persistent` | API, VPC, IAP SSH 방화벽, 고정 IP, Cloud SQL, Artifact Registry, Secret Manager | `teardown.sh`로 삭제 |
-| `app` | 서비스 계정, 80·443 방화벽, 앱 VM(e2-small, swap 4GB) | `down.sh`로 삭제 |
+| `persistent` | API, VPC, IAP SSH 방화벽, 고정 IP, Cloud SQL, Artifact Registry, Secret Manager, 배포용 Workload Identity와 서비스 계정 | `teardown.sh`로 삭제 |
+| `app` | 서비스 계정, 80·443 방화벽, 앱 VM(e2-small, swap 4GB), 배포 서비스 계정의 VM 접속 권한 | `down.sh`로 삭제 |
 | `loadgen` | k6 VM | 테스트할 때만 생성 |
 
-앱 VM은 `deploy/dev/compose.yaml`로 앱, Redis, Caddy를 실행한다.
+앱 VM은 `deploy/dev/compose.yaml`로 앱(`app-blue`, `app-green`), Redis, Caddy를 실행한다.
 
 ## 사전 준비
 
@@ -27,10 +27,23 @@
 # DuckDNS의 IP를 출력된 고정 IP로 바꾼다
 ./infra/scripts/deploy.sh          # 커밋한 상태에서 실행한다
 ./infra/scripts/import-catalog.sh
+./infra/scripts/sync-github.sh     # GitHub Actions 배포를 쓸 때. gh에 저장소 admin 계정으로 로그인해야 한다
 ```
 
 - `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 5개는 입력을 요청한다. FCM 키는 값 대신 JSON 파일의 경로를 입력한다.
 - 반복해서 다시 만들며 검증할 때는 `ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory`를 붙여 `deploy.sh`를 실행한다. 같은 도메인의 인증서는 발급 횟수에 제한이 있다.
+
+## 배포
+
+`develop`에 머지하면 CI가 성공한 뒤 GitHub Actions(`deploy-dev.yml`)가 이미지를 빌드해 배포한다. 배포 단계는 로컬 `deploy.sh`와 같은 `build-push.sh`, `release.sh`, VM의 `remote.sh`를 쓴다.
+
+- 블루그린이다. 유휴 색상(`app-blue` 또는 `app-green`)에 새 버전을 띄워 `/actuator/health`가 통과하면 Caddy를 reload해 요청을 넘기고, 이전 색상은 진행 중인 요청이 끝나기를 기다렸다가 종료한다. 헬스 확인에 실패하면 전환하지 않고 이전 버전이 계속 요청을 받는다.
+- 환경을 새로 올렸거나 DB를 다시 만들었다면 첫 배포는 로컬 `deploy.sh`로 한다. DB 접속 값은 로컬 `deploy.sh`만 VM에 전달하고, Actions는 VM에 있는 값을 쓴다.
+- `up.sh`로 환경을 다시 만들면 Workload Identity 풀 이름이 바뀐다. 그때마다 `sync-github.sh`를 실행해 GitHub `dev` environment의 변수(`GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`)를 맞춘다.
+- 활성 색상 확인: `gcloud compute ssh`로 접속해 `cat /opt/mariajou/caddy/active-upstream.caddy`를 실행한다.
+- 이전 버전으로 되돌리기: GitHub Actions의 Deploy Dev에서 Run workflow를 눌러 되돌릴 이미지 태그(커밋 SHA 앞 7자리)를 입력한다. 태그는 `gcloud artifacts docker tags list <저장소 주소> --project "$PROJECT_ID"`로 확인한다. Registry는 최근 5개와 하루 안의 이미지만 남긴다.
+- 배포 중에는 두 버전이 같은 DB를 쓴다. 마이그레이션은 `architecture` 스킬의 `persistence.md`에 있는 호환 규칙을 따른다. 컬럼을 삭제한 배포 뒤에는 그 컬럼을 쓰는 버전으로 되돌릴 수 없다.
+- 두 색상이 겹치는 동안 JVM이 2개 실행된다. 배포 중 VM에서 swap 입출력이 계속되면 `machine_type`을 `e2-medium`으로 올린다.
 
 ## 내리기
 

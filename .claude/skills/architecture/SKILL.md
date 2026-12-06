@@ -103,7 +103,7 @@ infrastructure ──→  application  ──→  domain   (infrastructure는 do
 | 문서 | 읽는 때 |
 |---|---|
 | [`events.md`](events.md) | 크로스 도메인 부수효과, 도메인 이벤트와 리스너, 전환 지표를 바꿀 때 |
-| [`persistence.md`](persistence.md) | 엔티티와 `*JpaEntity` 매핑, `db/migration`, `application*.yaml`, 적재 러너나 적재 규칙표를 바꿀 때. 맛 값 규칙표와 `Drink`, `DrinkStyle` 분리도 여기 있다 |
+| [`persistence.md`](persistence.md) | 엔티티와 `*JpaEntity` 매핑, `db/migration`(배포 중 호환 규칙 포함), `application*.yaml`, 적재 러너나 적재 규칙표를 바꿀 때. 맛 값 규칙표와 `Drink`, `DrinkStyle` 분리도 여기 있다 |
 | [`pairing.md`](pairing.md) | `Pairing.recommend`의 점수 규칙, 후보 선정, 추천 성능, 피드백 집계를 바꿀 때. Harmonize 규칙표와 `drink.harmonizes` 컬럼, 안주 무게감 보정 규칙표도 여기 있다 |
 | [`gathering.md`](gathering.md) | `gathering`의 모델, 정산 흐름, 개인정보 암호화와 파기, API 경로를 바꿀 때 |
 | [`gathering-share.md`](gathering-share.md) | 분담금 상태 변경, "보냈어요", 개인 링크 화면과 수금 화면을 바꿀 때 |
@@ -113,7 +113,7 @@ infrastructure ──→  application  ──→  domain   (infrastructure는 do
 | [`gathering-management.md`](gathering-management.md) | 모임 열기의 중복 방지와 모임장의 모임 목록, 이름 수정, 삭제를 바꿀 때 |
 | [`place.md`](place.md) | 맛집 조회 API, 외부 검색, 안주의 맛집 검색어를 바꿀 때 |
 | [`notification.md`](notification.md) | 알림 발송과 기기 토큰을 바꿀 때 |
-| [`infra.md`](infra.md) | `infra/`, `deploy/`, `Dockerfile`을 바꿀 때 |
+| [`infra.md`](infra.md) | `infra/`, `deploy/`, `Dockerfile`, 배포 워크플로(`deploy-dev.yml`)를 바꿀 때 |
 
 ## 메시지 큐
 
