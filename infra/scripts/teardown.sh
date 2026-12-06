@@ -34,7 +34,9 @@ log "상태 버킷을 지웁니다"
 gc storage rm --recursive "gs://${STATE_BUCKET}"
 rm -rf "${INFRA}"/*/.terraform
 
-"${INFRA}/scripts/check-leftovers.sh"
+# 이 시점에 고정 IP는 이미 반납됐으므로, 검사가 실패해도 아래 수동 작업 안내는 출력하고 실패 상태를 유지한다.
+leftover_status=0
+"${INFRA}/scripts/check-leftovers.sh" || leftover_status=$?
 
 cat <<EOF
 
@@ -43,3 +45,5 @@ cat <<EOF
 2. 프로젝트까지 없애려면 'gcloud projects delete ${PROJECT_ID}'를 실행하세요. 30일의 복구 대기 뒤에 완전히 삭제됩니다.
 3. 다른 GCP 작업에 쓰지 않는다면 로컬의 ~/.ssh/google_compute_engine 키를 지우세요.
 EOF
+
+exit "$leftover_status"

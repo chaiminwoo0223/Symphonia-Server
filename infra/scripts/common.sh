@@ -51,15 +51,20 @@ db_instance() { gc sql instances list --filter="name~^${NAME}-db-" --format='val
 
 secret_exists() { gc secrets describe "$1" > /dev/null 2>&1; }
 
+# 조회에 실패하면 중단한다. 실패를 "버전 없음"으로 보면 secrets.sh가 기존 값에 새 버전을 등록해 GATHERING_MASTER_KEY 같은 키가 바뀐다.
+# 호출자가 조건식에서 쓰므로 반환값 대신 die로 실패를 알린다.
 secret_has_version() {
-    [ -n "$(gc secrets versions list "$1" --filter='state=ENABLED' --format='value(name)' 2> /dev/null)" ]
+    local versions
+    versions="$(gc secrets versions list "$1" --filter='state=ENABLED' --format='value(name)')" ||
+        die "secret의 버전을 조회하지 못했습니다: $1"
+    [ -n "$versions" ]
 }
 
 secret_value() { gc secrets versions access latest --secret="$1"; }
 
 # destroy와 보호 해제에는 비밀번호가 쓰이지 않지만, 변수 값은 있어야 한다.
 export_db_password() {
-    if secret_has_version DB_PASSWORD; then
+    if secret_exists DB_PASSWORD && secret_has_version DB_PASSWORD; then
         TF_VAR_db_password="$(secret_value DB_PASSWORD)"
     else
         TF_VAR_db_password="unused"

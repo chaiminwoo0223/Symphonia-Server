@@ -24,7 +24,7 @@ secret() {
 }
 
 write_env() {
-    local project="$1" image="$2" db_url="$3" db_username="$4" acme_ca="$5" token name value
+    local project="$1" image="$2" db_url="$3" db_username="$4" acme_ca="$5" pool_size="${6:-}" token name value
     token="$(metadata_token)"
     (
         umask 077
@@ -33,6 +33,7 @@ write_env() {
             printf "DB_URL='%s'\n" "$db_url"
             printf "DB_USERNAME='%s'\n" "$db_username"
             [ -z "$acme_ca" ] || printf "ACME_CA='%s'\n" "$acme_ca"
+            [ -z "$pool_size" ] || printf "DB_POOL_SIZE='%s'\n" "$pool_size"
             while read -r name; do
                 [ -n "$name" ] || continue
                 value="$(secret "$project" "$token" "$name")"
