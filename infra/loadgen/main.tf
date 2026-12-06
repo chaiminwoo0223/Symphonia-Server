@@ -29,10 +29,49 @@ data "terraform_remote_state" "persistent" {
   }
 }
 
+locals {
+  # k6-run이 읽는 비밀값이다. JWT_SECRET은 모임장 토큰을 서명하고, GOOGLE_CLIENT_ID는 테스트 ID 토큰의 aud다.
+  # 나머지 셋은 호스트 지표와 k6 결과를 Grafana Cloud로 보낸다. 이 VM은 테스트가 끝나면 지운다.
+  k6_secrets = [
+    "JWT_SECRET",
+    "GOOGLE_CLIENT_ID",
+    "GRAFANA_CLOUD_METRICS_URL",
+    "GRAFANA_CLOUD_METRICS_USERNAME",
+    "GRAFANA_CLOUD_API_TOKEN",
+  ]
+}
+
+resource "google_service_account" "k6" {
+  account_id   = "${var.name}-k6"
+  display_name = "${var.name} k6 VM"
+}
+
+resource "google_secret_manager_secret_iam_member" "k6_read" {
+  for_each = toset(local.k6_secrets)
+
+  secret_id = each.value
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.k6.member
+}
+
+# 앱이 구글 ID 토큰을 검증하려고 이 VM의 테스트 JWKS를 읽는다. 앱 VM(web 태그)에서 오는 요청만 받는다.
+resource "google_compute_firewall" "jwks" {
+  name    = "${var.name}-loadgen-jwks"
+  network = data.terraform_remote_state.persistent.outputs.network_id
+
+  source_tags = ["web"]
+  target_tags = ["loadgen"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["8000"]
+  }
+}
+
 resource "google_compute_instance" "k6" {
   name         = "${var.name}-k6"
   machine_type = var.machine_type
-  tags         = ["ssh-from-iap"]
+  tags         = ["ssh-from-iap", "loadgen"]
 
   boot_disk {
     auto_delete = true
@@ -51,9 +90,20 @@ resource "google_compute_instance" "k6" {
     access_config {}
   }
 
+  service_account {
+    email  = google_service_account.k6.email
+    scopes = ["cloud-platform"]
+  }
+
+  # 시작 스크립트가 메타데이터 서버에서 읽어 VM에 설치하는 파일들이다.
   metadata = {
     enable-oslogin = "TRUE"
+    test-jwks      = file("${path.module}/../../k6/test-jwks.sh")
+    alloy-config   = file("${path.module}/alloy.alloy")
+    k6-run         = file("${path.module}/k6-run.sh")
   }
 
   metadata_startup_script = file("${path.module}/startup.sh")
+
+  depends_on = [google_secret_manager_secret_iam_member.k6_read]
 }

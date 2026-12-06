@@ -64,7 +64,8 @@ oauth:
   google:
     # 앱이 구글 로그인에서 serverClientId로 지정하는 웹 클라이언트 ID다. ID 토큰의 aud가 이 값이어야 한다.
     client-id: ${GOOGLE_CLIENT_ID}
-    jwks-uri: https://www.googleapis.com/oauth2/v3/certs
+    # dev의 부하 테스트에서만 GOOGLE_JWKS_URI로 k6 VM의 테스트 JWKS를 가리킨다. prod에는 설정하지 않는다.
+    jwks-uri: ${GOOGLE_JWKS_URI:https://www.googleapis.com/oauth2/v3/certs}
     issuers:
       - https://accounts.google.com
       - accounts.google.com

@@ -9,6 +9,7 @@ ZONE="${ZONE:-asia-northeast3-a}"
 NAME="mariajou-dev"
 STATE_BUCKET="${PROJECT_ID}-tfstate"
 APP_VM="${NAME}-app"
+K6_VM="${NAME}-k6"
 REGISTRY="${REGION}-docker.pkg.dev"
 # persistent의 image_repository 출력과 같은 값이다. Terraform 상태 없이도 GitHub Actions가 이미지 주소를 알 수 있다.
 IMAGE_REPOSITORY="${REGISTRY}/${PROJECT_ID}/${NAME}/symphonia"
@@ -80,6 +81,21 @@ SSH_KEY_TTL=1h
 
 vm_ssh() {
     gc compute ssh "$APP_VM" --zone "$ZONE" --tunnel-through-iap --ssh-key-expire-after="$SSH_KEY_TTL" --command "$1"
+}
+
+k6_ssh() {
+    gc compute ssh "$K6_VM" --zone "$ZONE" --tunnel-through-iap --ssh-key-expire-after="$SSH_KEY_TTL" --command "$1"
+}
+
+# 시작 스크립트가 k6, Alloy, 테스트 JWKS 서버를 준비할 때까지 기다린다.
+wait_for_k6() {
+    local i=0
+    log "k6 VM의 시작 스크립트가 끝나기를 기다립니다"
+    until k6_ssh 'command -v k6 && test -f /opt/loadtest/public/jwks.json && systemctl is-active --quiet loadtest-jwks && systemctl is-active --quiet alloy' > /dev/null 2>&1; do
+        i=$((i + 1))
+        [ "$i" -lt 60 ] || die "k6 VM이 준비되지 않았습니다. 'sudo journalctl -u google-startup-scripts'를 확인하세요"
+        /bin/sleep 10
+    done
 }
 
 # 시작 스크립트가 Docker 설치를 마칠 때까지 기다린다.
