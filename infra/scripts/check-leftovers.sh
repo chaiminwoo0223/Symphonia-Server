@@ -33,6 +33,8 @@ check "Artifact Registry" artifacts repositories list --format='value(name)'
 check "secret" secrets list --format='value(name)'
 check "Workload Identity 풀" iam workload-identity-pools list --location=global --format='value(name)'
 check "서비스 계정" iam service-accounts list --filter="email~^${NAME}" --format='value(email)'
+# 서비스 계정을 지워도 프로젝트 IAM 정책의 바인딩은 deleted:로 남을 수 있어 따로 확인한다.
+check "프로젝트 IAM 바인딩" projects get-iam-policy "$PROJECT_ID" --flatten='bindings[].members' --filter="bindings.members~${NAME}" --format='value(bindings.role)'
 check "버킷" storage buckets list --format='value(name)'
 
 [ "$failed" -eq 0 ] || die "남은 항목이 있습니다"

@@ -110,6 +110,31 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # 앱, 호스트, Redis, Cloud SQL의 지표를 Grafana Cloud로 보낸다. 앱은 두 색상을 모두 수집하므로 배포가 이 서비스를 건드리지 않는다.
+  # 지표 수집이 실패해도 요청 처리에는 영향이 없어 앱이 이 서비스를 기다리지 않는다.
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_CLOUD_METRICS_URL: ${GRAFANA_CLOUD_METRICS_URL:?}
+      GRAFANA_CLOUD_METRICS_USERNAME: ${GRAFANA_CLOUD_METRICS_USERNAME:?}
+      GRAFANA_CLOUD_API_TOKEN: ${GRAFANA_CLOUD_API_TOKEN:?}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:?}
+      # 컨테이너 상한(192m)보다 낮게 둬 Go의 가비지 컬렉터가 상한에 닿기 전에 동작하게 한다.
+      GOMEMLIMIT: 150MiB
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      # 재시작해도 아직 보내지 못한 샘플이 남도록 WAL을 보존한다.
+      - alloy-data:/var/lib/alloy/data
+    mem_limit: 192m
+    restart: unless-stopped
+    logging: *logging
+
   # 카탈로그 적재는 배포와 분리해 수동으로 실행한다. 명령은 `docker compose run --rm import-catalog`이다.
   import-catalog:
     profiles: [import]
@@ -138,6 +163,7 @@ networks:
         - subnet: 172.30.0.0/24
 
 volumes:
+  alloy-data:
   redis-data:
   caddy-data:
   caddy-config:

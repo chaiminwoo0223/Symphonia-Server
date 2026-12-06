@@ -94,6 +94,7 @@ write_env() {
             printf "APP_BLUE_IMAGE='%s'\n" "$blue_image"
             printf "APP_GREEN_IMAGE='%s'\n" "$green_image"
             printf "APP_IMAGE='%s'\n" "$active_image"
+            printf "GCP_PROJECT_ID='%s'\n" "$project"
             cat "$SETTINGS_FILE"
             while read -r name; do
                 [ -n "$name" ] || continue
@@ -202,6 +203,8 @@ deploy() {
     # Caddyfile은 전환 직전에 promote_caddyfile이 반영한다.
     install -m 644 "${UPLOAD_DIR}/Caddyfile" "${APP_DIR}/caddy/Caddyfile.next"
     install -m 700 "${UPLOAD_DIR}/remote.sh" "$APP_DIR/"
+    install -d -m 755 "${APP_DIR}/alloy"
+    install -m 644 "${UPLOAD_DIR}/config.alloy" "${APP_DIR}/alloy/config.alloy"
     if [ -f "${UPLOAD_DIR}/server-ca.pem" ]; then
         # 앱 컨테이너는 root가 아닌 사용자라서 인증서를 읽을 수 있어야 한다.
         install -d -m 755 "${APP_DIR}/certs"
@@ -271,6 +274,9 @@ deploy() {
         compose rm -f "app-${active}" > /dev/null
     fi
     set_env_value APP_IMAGE "$image"
+
+    # 지표 수집이 실패해도 배포는 이미 끝났으므로 경고만 남긴다. 설정 파일은 마운트라 컨테이너를 다시 만들어야 반영된다.
+    compose up -d --force-recreate --no-deps alloy || echo "! Alloy를 시작하지 못했습니다. 지표가 Grafana Cloud로 가지 않습니다" >&2
 
     # 실행 중이 아닌 이미지는 지워 디스크가 차지 않게 한다.
     docker image prune -af > /dev/null

@@ -52,6 +52,13 @@ resource "google_secret_manager_secret_iam_member" "read" {
   member    = google_service_account.app.member
 }
 
+# Alloy가 Cloud SQL 지표를 Cloud Monitoring에서 읽는 권한이다. 읽기 전용이고 이 서비스 계정에만 준다.
+resource "google_project_iam_member" "monitoring_viewer" {
+  project = var.project_id
+  role    = "roles/monitoring.viewer"
+  member  = google_service_account.app.member
+}
+
 # 앱 포트(8080)와 management 포트(8081)는 열지 않는다. 외부 요청은 Caddy만 받는다.
 resource "google_compute_firewall" "web" {
   name    = "${var.name}-web"
