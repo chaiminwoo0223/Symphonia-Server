@@ -40,7 +40,7 @@ dev 데이터는 보존하지 않는다. 쓰지 않을 때는 전부 삭제한�
 ./infra/scripts/teardown.sh        # 프로젝트 ID를 입력해 확인한다
 ```
 
-`teardown.sh`는 `loadgen`, `app`, `persistent`를 차례로 삭제하고 상태 버킷을 지운 뒤, `check-leftovers.sh`로 남은 리소스를 확인한다. 실패하면 원인을 고친 뒤 다시 실행한다. 삭제 후에는 DuckDNS 레코드를 지우거나 바꾼다. GCP 감사 로그, 결제 내역, 인증서 투명성 로그는 바로 지울 수 없다. Compute API를 켜면 GCP가 만드는 `default` VPC와 기본 방화벽은 남지만 과금되지 않는다.
+`teardown.sh`는 `loadgen`, `app`, `persistent`를 차례로 삭제하고 상태 버킷을 지운 뒤, `check-leftovers.sh`로 남은 리소스를 확인한다. 상태 버킷을 지우기 전에 실패하면 원인을 고친 뒤 `teardown.sh`를 다시 실행한다. 상태 버킷을 지운 뒤 `check-leftovers.sh`가 실패하면 `teardown.sh`는 상태 버킷이 없어 바로 중단되므로, 남은 리소스를 수동으로 지운 다음 `./infra/scripts/check-leftovers.sh`를 직접 실행한다. 삭제 후에는 DuckDNS 레코드를 지우거나 바꾼다. GCP 감사 로그, 결제 내역, 인증서 투명성 로그는 바로 지울 수 없다. Compute API를 켜면 GCP가 만드는 `default` VPC와 기본 방화벽은 남지만 과금되지 않는다.
 
 `down.sh`는 `teardown.sh`가 VM을 지울 때 쓴다. 단독으로 실행하면 DB와 고정 IP의 요금이 계속 발생한다.
 
@@ -50,4 +50,4 @@ dev 데이터는 보존하지 않는다. 쓰지 않을 때는 전부 삭제한�
 
 - 부하 생성기: `loadgen.sh up`과 `loadgen.sh down`을 쓴다. dev는 웹이 함께 쓰므로 사용자가 없는 시간에 테스트한다.
 - VM 접속: `gcloud compute ssh mariajou-dev-app --tunnel-through-iap --zone asia-northeast3-a --project "$PROJECT_ID"`
-- 사양 변경: `app`의 `machine_type`, `persistent`의 `db_tier`를 `TF_VAR_machine_type`, `TF_VAR_db_tier`로 바꾼다. DB 사양을 바꾸면 `DB_POOL_SIZE`를 함께 확인한다.
+- 사양 변경: `app`의 `machine_type`, `persistent`의 `db_tier`를 `TF_VAR_machine_type`, `TF_VAR_db_tier`로 바꾼다. DB 사양을 바꾸면 `DB_POOL_SIZE=<크기>`를 붙여 `deploy.sh`를 실행해 연결 풀 크기를 함께 조정한다. 지정하지 않으면 8이다.

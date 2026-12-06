@@ -20,8 +20,13 @@ sysctl --system > /dev/null
 
 if ! command -v docker > /dev/null || ! docker compose version > /dev/null 2>&1; then
     export DEBIAN_FRONTEND=noninteractive
-    # 첫 부팅에는 자동 업데이트가 패키지 잠금을 잡고 있을 수 있어 기다린다.
-    apt-get -o DPkg::Lock::Timeout=300 update
+    # 첫 부팅에는 자동 업데이트가 패키지 잠금을 잡고 있을 수 있다. DPkg::Lock::Timeout은 update의 목록 잠금에 적용되지 않아 직접 재시도하고, 한도를 넘으면 실패한다.
+    attempt=0
+    until apt-get update; do
+        attempt=$((attempt + 1))
+        [ "$attempt" -lt 30 ] || { echo "apt-get update가 계속 실패해 중단합니다" >&2; exit 1; }
+        sleep 10
+    done
     apt-get -o DPkg::Lock::Timeout=300 install -y docker.io docker-compose-v2 jq curl
 fi
 systemctl enable --now docker

@@ -12,11 +12,10 @@ check() {
     local label="$1" output
     shift
     if ! output="$(gc "$@" --quiet 2> "$errors")"; then
-        if ! grep -qE 'has not been used|is not enabled|SERVICE_DISABLED' "$errors"; then
-            printf '✗ %s: 조회하지 못했습니다\n' "$label"
-            cat "$errors"
-            failed=1
-        fi
+        # API가 꺼져 있어 조회하지 못한 경우도 빈 목록으로 확인한 것이 아니므로 실패로 본다.
+        printf '✗ %s: 조회하지 못했습니다\n' "$label"
+        cat "$errors"
+        failed=1
     elif [ -n "$output" ]; then
         printf '✗ %s 항목이 남았습니다\n%s\n' "$label" "$output"
         failed=1
