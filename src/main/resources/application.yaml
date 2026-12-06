@@ -26,6 +26,9 @@ server:
   shutdown: graceful
   forward-headers-strategy: native
   tomcat:
+    # Tomcat의 스레드 풀과 연결 지표(tomcat.threads.*, tomcat.connections.*)를 내보낸다. 스트레스 테스트에서 요청이 스레드 부족으로 밀리는지 본다.
+    mbeanregistry:
+      enabled: true
     remoteip:
       internal-proxies: "${TRUSTED_PROXIES:192.168.0.0/16, 172.16.0.0/12, 169.254.0.0/16, fc00::/7, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, fe80::/10, ::1/128}"
 
@@ -37,6 +40,11 @@ management:
     web:
       exposure:
         include: health,prometheus
+  metrics:
+    distribution:
+      # 서버의 p95와 p99를 계산하려면 히스토그램 버킷이 필요하다. k6 임계값(300ms, 800ms, 1s)이 버킷 경계에 들어가게 잡는다.
+      slo:
+        http.server.requests: 50ms,100ms,200ms,300ms,500ms,800ms,1s,2s
 
 access-token:
   secret: ${JWT_SECRET}
