@@ -103,8 +103,9 @@ infrastructure ──→  application  ──→  domain   (infrastructure는 do
 | 문서 | 읽는 때 |
 |---|---|
 | [`events.md`](events.md) | 크로스 도메인 부수효과, 도메인 이벤트와 리스너, 전환 지표를 바꿀 때 |
-| [`persistence.md`](persistence.md) | 엔티티와 `*JpaEntity` 매핑, `db/migration`(배포 중 호환 규칙 포함), `application*.yaml`, 적재 러너나 적재 규칙표를 바꿀 때. 맛 값 규칙표와 `Drink`, `DrinkStyle` 분리도 여기 있다 |
+| [`persistence.md`](persistence.md) | 엔티티와 `*JpaEntity` 매핑, `db/migration`, `application*.yaml`, 적재 러너나 적재 규칙표를 바꿀 때. 맛 값 규칙표와 `Drink`, `DrinkStyle` 분리도 여기 있다 |
 | [`pairing.md`](pairing.md) | `Pairing.recommend`의 점수 규칙, 후보 선정, 추천 성능, 피드백 집계를 바꿀 때. Harmonize 규칙표와 `drink.harmonizes` 컬럼, 안주 무게감 보정 규칙표도 여기 있다 |
+| [`migration-compat.md`](migration-compat.md) | `db/migration`의 컬럼, enum, `NOT NULL` 변경처럼 배포 중 이전 버전과 새 버전이 같은 DB를 쓰는 규칙을 바꿀 때 |
 | [`gathering.md`](gathering.md) | `gathering`의 모델, 정산 흐름, 개인정보 암호화와 파기, API 경로를 바꿀 때 |
 | [`gathering-share.md`](gathering-share.md) | 분담금 상태 변경, "보냈어요", 개인 링크 화면과 수금 화면을 바꿀 때 |
 | [`gathering-pairing.md`](gathering-pairing.md) | 모임 페어링과 참여자의 익명 피드백을 바꿀 때. `pairing_feedback.member_id`처럼 `gathering` 때문에 바뀌는 `pairing` 규칙도 여기 있다 |
