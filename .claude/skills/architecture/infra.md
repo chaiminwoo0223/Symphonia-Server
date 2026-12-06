@@ -9,7 +9,7 @@
 - 앱, Redis, Caddy는 앱 VM의 Docker Compose로 실행하고, DB만 Cloud SQL로 분리한다.
 - 외부에는 80, 443 포트만 연다. SSH는 IAP 대역만 허용한다.
 - DB는 공인 IP를 쓰되 앱 VM의 고정 IP만 허용하고 `verify-ca`로 접속한다. 사설 IP 피어링은 만들지 않는다.
-- 비밀값의 이름은 `infra/secrets.txt`에만 적는다. 값은 Secret Manager에 Terraform 밖에서 등록하고, 상태에 남기지 않는다.
+- 비밀값의 이름은 `infra/secrets.txt`에만 적는다. 값은 Secret Manager에 Terraform 밖에서 등록하고, 상태에 남기지 않는다. DB 비밀번호만 `password_wo`로 전달해 상태에 남기지 않는다.
 - `GATHERING_MASTER_KEY`는 DB에 데이터가 있는 동안 바꾸지 않는다.
 - Redis는 swap을 쓰지 않게 하고 `noeviction`과 AOF를 유지한다. 앱에는 `MALLOC_ARENA_MAX=2`를 유지한다.
 - 새 리소스는 `teardown.sh`로 삭제되게 하고, `check-leftovers.sh`에 확인 항목을 추가한다.
