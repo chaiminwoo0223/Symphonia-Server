@@ -59,3 +59,15 @@ variable "db_password_version" {
   type        = number
   default     = 1
 }
+
+variable "github_repository" {
+  description = "배포 워크플로가 실행되는 GitHub 저장소(소유자/이름). Workload Identity Federation이 이 저장소의 토큰만 받는다."
+  type        = string
+  default     = "chaiminwoo0223/Symphonia-Server"
+}
+
+variable "github_deploy_branch" {
+  description = "배포 워크플로가 실행되는 브랜치. 다른 브랜치의 토큰은 거부한다."
+  type        = string
+  default     = "develop"
+}

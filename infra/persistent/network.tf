@@ -2,9 +2,13 @@ locals {
   services = [
     "artifactregistry.googleapis.com",
     "compute.googleapis.com",
+    "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
     "iap.googleapis.com",
+    "oslogin.googleapis.com",
     "secretmanager.googleapis.com",
     "sqladmin.googleapis.com",
+    "sts.googleapis.com",
   ]
 }
 

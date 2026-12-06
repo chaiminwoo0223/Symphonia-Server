@@ -35,3 +35,23 @@ output "db_server_ca_cert" {
   value     = google_sql_database_instance.main.server_ca_cert[0].cert
   sensitive = true
 }
+
+output "github_repository" {
+  value = var.github_repository
+}
+
+output "github_deploy_branch" {
+  value = var.github_deploy_branch
+}
+
+output "deploy_service_account_email" {
+  value = google_service_account.deploy.email
+}
+
+output "deploy_service_account_member" {
+  value = google_service_account.deploy.member
+}
+
+output "workload_identity_provider" {
+  value = google_iam_workload_identity_pool_provider.github.name
+}

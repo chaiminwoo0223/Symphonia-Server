@@ -66,6 +66,28 @@ resource "google_compute_firewall" "web" {
   }
 }
 
+# GitHub Actions의 배포 서비스 계정이 IAP 터널로 접속해 sudo로 배포 스크립트를 실행하는 권한이다.
+resource "google_compute_instance_iam_member" "deploy_os_admin_login" {
+  instance_name = google_compute_instance.app.name
+  zone          = var.zone
+  role          = "roles/compute.osAdminLogin"
+  member        = local.persistent.deploy_service_account_member
+}
+
+resource "google_iap_tunnel_instance_iam_member" "deploy" {
+  instance = google_compute_instance.app.name
+  zone     = var.zone
+  role     = "roles/iap.tunnelResourceAccessor"
+  member   = local.persistent.deploy_service_account_member
+}
+
+# 서비스 계정으로 실행되는 VM에 접속하려면 그 서비스 계정을 사용할 권한이 필요하다.
+resource "google_service_account_iam_member" "deploy_acts_as_app" {
+  service_account_id = google_service_account.app.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = local.persistent.deploy_service_account_member
+}
+
 resource "google_compute_instance" "app" {
   name         = "${var.name}-app"
   machine_type = var.machine_type
