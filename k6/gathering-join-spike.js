@@ -11,6 +11,7 @@ import { check, fail } from 'k6';
 import crypto from 'k6/crypto';
 import encoding from 'k6/encoding';
 import exec from 'k6/execution';
+import { signGoogleIdToken } from './lib/google-id-token.js';
 import { Rate } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
@@ -87,6 +88,11 @@ function signAccessToken() {
     return `${header}.${payload}.${signature}`;
 }
 
+// 모임 id가 경로에 들어가는 요청은 name 태그를 고정한다. 기본 name은 URL이라 값이 늘어나면 활성 시리즈가 늘어난다.
+function named(params, name) {
+    return Object.assign({}, params, { tags: { name } });
+}
+
 function jsonHeaders(extraHeaders) {
     return { headers: Object.assign({ 'Content-Type': 'application/json' }, extraHeaders) };
 }
@@ -103,10 +109,14 @@ function phoneNumberOf(sequence) {
     return `010${String(sequence).padStart(8, '0')}`;
 }
 
-function joinGathering(joinToken, consentVersion, sequence) {
+// 참여자마다 다른 구글 계정(sub)의 ID 토큰을 보낸다. 서명은 k6/lib/google-id-token.js를 참고한다.
+async function joinGathering(joinToken, consentVersion, sequence) {
+    const googleIdToken = await signGoogleIdToken(`k6-participant-${sequence}`);
+
     return http.post(
         `${BASE_URL}/api/v1/participants`,
         JSON.stringify({
+            googleIdToken,
             name: `참여자${sequence}`,
             phoneNumber: phoneNumberOf(sequence),
             consentAgreed: true,
@@ -117,7 +127,7 @@ function joinGathering(joinToken, consentVersion, sequence) {
 }
 
 // 모임을 열고 상한 근처까지 참여자를 채운다.
-export function setup() {
+export async function setup() {
     if (!JWT_SECRET) {
         fail('JWT_SECRET 환경변수가 필요하다. k6 run -e JWT_SECRET=... 로 넘긴다.');
     }
@@ -138,15 +148,15 @@ export function setup() {
         '참여 화면 조회',
     );
     for (let sequence = 0; sequence < INITIAL_PARTICIPANT_COUNT; sequence++) {
-        dataOf(joinGathering(joinToken, consentVersion, sequence), 201, '참여');
+        dataOf(await joinGathering(joinToken, consentVersion, sequence), 201, '참여');
     }
 
     return { hostToken, gatheringId, joinToken, consentVersion };
 }
 
-export function join(data) {
+export async function join(data) {
     const sequence = INITIAL_PARTICIPANT_COUNT + exec.scenario.iterationInTest;
-    const response = joinGathering(data.joinToken, data.consentVersion, sequence);
+    const response = await joinGathering(data.joinToken, data.consentVersion, sequence);
 
     check(response, {
         '참여 상태 코드는 201 또는 400이다': (res) => res.status === 201 || res.status === 400,
@@ -161,7 +171,10 @@ export function teardown(data) {
     const participants = dataOf(
         http.get(
             `${BASE_URL}/api/v1/gatherings/${data.gatheringId}/participants`,
-            jsonHeaders({ Authorization: `Bearer ${data.hostToken}` }),
+            named(
+                jsonHeaders({ Authorization: `Bearer ${data.hostToken}` }),
+                'GET /api/v1/gatherings/{id}/participants',
+            ),
         ),
         200,
         '참여자 목록 조회',
