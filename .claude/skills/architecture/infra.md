@@ -20,11 +20,11 @@
 - dev 앱은 GitHub Actions(`deploy-dev.yml`)가 블루그린으로 배포한다. `develop` push의 CI가 성공한 뒤에만 실행하고, `ci.yml`과 분리한다. fork의 CI와 `push`가 아닌 이벤트의 CI는 배포하지 않는다.
 - 배포는 `concurrency: deploy-dev`에 `cancel-in-progress: false`를 지정한다. 진행 중인 배포를 취소하지 않는다. 대기 중인 실행은 최신 하나만 남는다.
 - CI가 성공해도 그 커밋이 `develop`의 최신 커밋이 아니면 배포하지 않는다. 이전 커밋의 CI를 다시 실행해도 이전 버전이 배포되지 않는다.
-- 앱 VM은 `app-blue`, `app-green`을 두고 요청은 활성 색상으로만 보낸다. 활성 색상은 `caddy/active-upstream.caddy`가 정한다. 배포는 유휴 색상을 띄워 `/actuator/health`가 통과한 뒤 Caddy를 reload해 전환한다. 헬스 확인이나 전환에 실패하면 이전 색상을 유지한다.
-- 배포 단계의 실행은 `deploy/dev/remote.sh`가 맡는다. 로컬 `deploy.sh`와 Actions는 같은 `build-push.sh`와 `release.sh`를 쓴다. VM에 DB 접속 값을 전달하는 것은 로컬 `deploy.sh`뿐이고, Actions는 이전 값을 그대로 쓴다. VM에서는 `flock`으로 배포를 하나만 실행한다.
+- 앱 VM은 `app-blue`, `app-green`을 두고 요청은 활성 색상으로만 보낸다. 활성 색상은 `caddy/active-upstream.caddy`가 정한다. 배포는 유휴 색상을 띄워 `/actuator/health`가 통과한 뒤 Caddy를 reload해 전환한다. 헬스 확인이나 전환에 실패하면 이전 색상을 유지한다. 전환한 뒤에도 새 색상의 헬스를 30초 동안 다시 확인하고, 실패하면 이전 색상으로 되돌린 뒤 새 색상을 내린다. 이전 색상은 이 확인을 통과한 뒤에 종료한다.
+- 배포 단계의 실행은 `deploy/dev/remote.sh`가 맡는다. 로컬 `deploy.sh`와 Actions는 같은 `build-push.sh`와 `release.sh`를 쓴다. VM에 DB 접속 값을 전달하는 것은 로컬 `deploy.sh`뿐이고, Actions는 이전 값을 그대로 쓴다. VM에서는 `flock`으로 배포를 하나만 실행한다. `remote.sh`는 HUP과 PIPE를 무시해 SSH가 끊겨도 끝까지 실행하고, 출력을 `/var/log/mariajou-deploy.log`에 남긴다. 시작할 때 `active-upstream.caddy`를 기준으로 Caddy를 reload해 이전 배포가 남긴 어긋남을 맞추고, 새 Caddyfile은 전환 직전에 반영한다.
 - 새 환경의 첫 배포와 DB 접속 값 변경은 로컬 `deploy.sh`로 한다. `up.sh` 뒤에는 `sync-github.sh`로 GitHub `dev` environment의 변수를 맞춘다.
 - GCP 인증은 Workload Identity Federation만 쓰고 서비스 계정 키를 만들지 않는다. attribute condition은 이 저장소와 `develop` 브랜치로 제한한다.
-- 이전 버전으로 되돌릴 때는 `deploy-dev.yml`의 `workflow_dispatch`에 이미지 태그(커밋 SHA)를 넣는다. 마이그레이션 호환은 `persistence.md`를 따른다.
+- 이전 버전으로 되돌릴 때는 `deploy-dev.yml`의 `workflow_dispatch`에 이미지 태그(커밋 SHA)를 넣는다. 되돌리기도 같은 `concurrency` 그룹이라 대기 중에 다른 배포가 들어오면 취소되므로, 요청하기 전에 진행 중인 실행이 없는지 확인한다. 마이그레이션 호환은 `persistence.md`를 따른다.
 - 두 색상이 겹치는 동안 JVM이 2개이므로 색상마다 `mem_limit`과 `stop_grace_period: 40s`를 둔다. `stop_grace_period`는 앱의 종료 대기(30초)보다 길어야 요청이 끊기지 않는다.
 - 컨테이너 로그는 `json-file`의 `max-size`와 `max-file`로 제한한다. 이미지는 배포가 끝날 때 쓰지 않는 것을 지운다.
 - 지표와 로그 수집을 추가할 때는 두 색상 컨테이너를 모두 대상으로 한다.
