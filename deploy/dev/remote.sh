@@ -103,7 +103,8 @@ wait_healthy() {
     local color="$1" port i=0
     port="$(health_port "$color")"
     # DB와 Redis에 연결하지 못하는 버전은 DOWN으로 응답하므로 이 확인을 통과해야만 전환한다.
-    until curl -fsS "http://127.0.0.1:${port}/actuator/health" > /dev/null 2>&1; do
+    # 포트는 받고 응답하지 않는 앱에서 curl이 끝나지 않으면 시도 횟수 제한이 소용없으므로 시간을 제한한다.
+    until curl -fsS --max-time 5 "http://127.0.0.1:${port}/actuator/health" > /dev/null 2>&1; do
         i=$((i + 1))
         [ "$i" -lt "$HEALTH_ATTEMPTS" ] || return 1
         sleep "$HEALTH_INTERVAL"
@@ -141,7 +142,8 @@ switch_upstream() {
     if [ -n "$previous" ]; then
         printf '%s\n' "$previous" > "$UPSTREAM_FILE"
     else
-        rm -f "$UPSTREAM_FILE"
+        # 파일이 없으면 Caddyfile의 import가 실패해 Caddy가 재시작을 반복하므로 주석만 담은 파일을 남긴다.
+        printf '# 활성 색상 없음\n' > "$UPSTREAM_FILE"
     fi
     return 1
 }
@@ -149,6 +151,11 @@ switch_upstream() {
 deploy() {
     local project="$1" image="$2" registry="${2%%/*}" active idle active_image blue_image green_image
     shift 2
+    # 로컬 deploy.sh와 GitHub Actions가 동시에 배포하면 같은 유휴 색상을 서로 다시 만든다. VM에서 배포는 하나만 실행한다.
+    if command -v flock > /dev/null; then
+        exec 9> /var/lock/mariajou-deploy.lock
+        flock -n 9 || die "다른 배포가 실행 중입니다. 끝난 뒤 다시 실행하세요"
+    fi
     # 인자가 더 있으면 로컬 deploy.sh가 보낸 DB 접속 값이다. 없으면 이전 배포의 값을 그대로 쓴다.
     local has_settings=false
     [ "$#" -eq 0 ] || has_settings=true

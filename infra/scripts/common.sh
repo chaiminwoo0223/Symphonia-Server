@@ -95,7 +95,8 @@ wait_for_vm() {
 
 # 로컬 파일을 VM의 /opt/mariajou 아래에 올린다. 인자는 로컬 경로 목록이다.
 upload() {
-    vm_ssh 'rm -rf /tmp/mariajou-upload && mkdir -m 700 /tmp/mariajou-upload'
+    # 로컬과 GitHub Actions는 다른 사용자로 접속하므로, 이전 배포가 남긴 디렉터리를 소유자와 무관하게 지운다.
+    vm_ssh 'sudo rm -rf /tmp/mariajou-upload && mkdir -m 700 /tmp/mariajou-upload'
     gc compute scp --zone "$ZONE" --tunnel-through-iap --ssh-key-expire-after="$SSH_KEY_TTL" --recurse \
         "$@" "${APP_VM}:/tmp/mariajou-upload/"
 }
