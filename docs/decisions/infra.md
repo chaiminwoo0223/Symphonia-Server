@@ -13,3 +13,17 @@ dev 인프라의 근거와 이력을 둔다. 현재 규칙은 `architecture` 스
 **(2026-11-29 결정, 이슈 #195)**: 비밀값은 Secret Manager에 두고 VM이 직접 읽는다. DB 비밀번호는 `password_wo`로 보낸다. 값을 Terraform 변수나 리소스로 관리하는 안은 상태에 평문이 남아 택하지 않았다.
 
 **(2026-11-29 결정, 이슈 #195)**: API는 `mariajou.duckdns.org`와 Caddy의 HTTPS로 제공한다. 웹이 HTTPS라서 HTTP API는 브라우저가 차단한다. 무료 도메인이라 가용성을 DuckDNS에 의존하므로, 운영 환경을 만들 때 도메인을 다시 정한다.
+
+**(2026-12-06 결정, 이슈 #239)**: dev 앱은 단일 VM에서 Docker Compose와 Caddy로 블루그린 배포한다. 새 색상을 띄워 헬스를 확인한 뒤 Caddy를 reload해 전환하고 이전 색상을 종료한다. MIG 롤링 업데이트는 앱 VM을 교체하는 방식이라 PostgreSQL과 Redis를 앱 VM 밖에 두어야 하고, 요청을 넘길 로드 밸런서나 터널도 필요해 택하지 않았다. Cloud Run은 management 포트 분리와 `@Scheduled` 파기 스윕을 다시 설계해야 해서 택하지 않았다. 카나리는 새 버전을 나눠서 검증할 트래픽이 없어 택하지 않았다. 무중단의 대상은 앱 배포이고, VM 재부팅과 재생성은 다루지 않는다.
+
+**(2026-12-06 결정, 이슈 #239)**: 활성 색상은 `caddy/active-upstream.caddy`의 `reverse_proxy` 한 줄로 정하고, 배포 스크립트가 파일을 교체한 뒤 `caddy reload`한다. 별도 상태 파일을 두면 파일과 Caddy 설정이 어긋날 수 있어, 요청이 실제로 가는 곳을 상태로 쓴다. 파일 하나를 마운트하면 교체한 파일이 실행 중인 컨테이너에 보이지 않아 `caddy` 디렉터리를 마운트한다. 헬스 확인에는 DB와 Redis 상태를 포함하는 `/actuator/health`를 쓰고, 두 저장소에 연결하지 못하는 버전으로는 전환하지 않는다.
+
+**(2026-12-06 결정, 이슈 #239)**: e2-small과 swap 4GB를 유지한다. 두 색상이 겹치는 동안 메모리 상한 합계는 앱 768m 둘, Redis 256m, Caddy 128m로 1920m라서 2GB의 경계에 있다. 겹치는 시간은 헬스 확인부터 이전 색상 종료까지로 짧다. 전환 직전에 이전 색상의 상한을 낮추는 안은 OOM 위험이 생겨 택하지 않았다. 다시 정할 조건은 배포 중 swap 입출력이 지속되거나 k6의 배포 중 실패 요청이 0건이 아닐 때이고, 그때는 e2-medium으로 올린다. 이 조건은 GCP에서 아직 측정하지 못했다.
+
+**(2026-12-06 결정, 이슈 #239)**: 배포 워크플로는 `ci.yml`과 분리하고 CI 성공 뒤 `workflow_run`으로 실행한다. `ci.yml`의 `cancel-in-progress`가 진행 중인 배포를 취소할 수 있기 때문이다. 공개 저장소라서 `push` 이벤트의 CI만 배포하고, fork의 CI는 건너뛴다. 배포의 `concurrency`는 `cancel-in-progress: false`로 두어 배포를 순서대로 하나씩 실행한다. 되돌리기는 `workflow_dispatch`로 Artifact Registry에 있는 이전 커밋 SHA의 이미지를 같은 경로로 배포한다. Registry 정리 정책이 최근 5개와 하루 안의 이미지만 남기므로, 그보다 오래된 버전으로는 되돌릴 수 없다.
+
+**(2026-12-06 결정, 이슈 #239)**: GCP 인증은 서비스 계정 키 대신 Workload Identity Federation을 쓴다. attribute condition은 이 저장소와 `develop` 브랜치로 제한하고, 서비스 계정에는 Artifact Registry 쓰기와 VM의 IAP SSH 접속 권한만 준다. 접속 권한은 VM과 함께 지워지도록 `app` 모듈에 두었다. 삭제한 풀의 ID는 30일 동안 다시 쓸 수 없어, 완전 철거 뒤 바로 다시 만들 수 있게 풀 ID에 무작위 접미사를 붙였다. 그래서 `up.sh`로 환경을 다시 만들 때마다 풀 이름이 바뀌고, `sync-github.sh`가 GitHub `dev` environment의 변수를 맞춘다.
+
+**(2026-12-06 결정, 이슈 #239)**: 로컬 `deploy.sh`는 없애지 않고 Actions와 같은 `build-push.sh`, `release.sh`, VM의 `remote.sh`를 쓴다. 전환 로직이 하나라서 일관성이 높고, 새 환경의 첫 배포를 Actions 설정 전에도 할 수 있다. DB 접속 값은 로컬 `deploy.sh`만 VM에 전달하고 Actions는 이전 값을 재사용한다. DB를 다시 만들면 접속 주소와 인증서가 바뀌므로 환경을 새로 올린 뒤의 첫 배포는 로컬에서 한다. 로컬 배포를 지우는 안은 첫 배포 전에 Workload Identity와 GitHub 변수를 먼저 갖춰야 해서 택하지 않았다.
+
+**(2026-12-06 결정, 이슈 #239)**: 컨테이너 로그는 `/etc/docker/daemon.json` 대신 compose의 `logging`으로 `json-file` 10MB 3개까지만 남긴다. 저장소 안에서 서비스와 함께 관리되고 Docker 재시작 없이 다음 배포부터 적용된다. 이미지는 배포가 끝날 때 `docker image prune -af`로 지운다. 지표와 로그를 두 색상 컨테이너에서 모두 수집하는 구성은 별도 이슈에서 다룬다.
