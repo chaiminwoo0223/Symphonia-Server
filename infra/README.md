@@ -39,9 +39,11 @@
 
 - 블루그린이다. 유휴 색상(`app-blue` 또는 `app-green`)에 새 버전을 띄워 `/actuator/health`가 통과하면 Caddy를 reload해 요청을 넘기고, 이전 색상은 진행 중인 요청이 끝나기를 기다렸다가 종료한다. 헬스 확인에 실패하면 전환하지 않고 이전 버전이 계속 요청을 받는다.
 - 환경을 새로 올렸거나 DB를 다시 만들었다면 첫 배포는 로컬 `deploy.sh`로 한다. DB 접속 값은 로컬 `deploy.sh`만 VM에 전달하고, Actions는 VM에 있는 값을 쓴다.
-- `up.sh`로 환경을 다시 만들면 Workload Identity 풀 이름이 바뀐다. 그때마다 `sync-github.sh`를 실행해 GitHub `dev` environment의 변수(`GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`)를 맞춘다.
+- `teardown.sh`로 지운 환경을 `up.sh`로 새로 만들면 Workload Identity 풀 이름이 바뀐다. 그때마다 `sync-github.sh`를 실행해 GitHub `dev` environment의 변수(`GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`)를 맞춘다.
+- `sync-github.sh`는 `dev` environment를 요청 본문 그대로 덮어쓴다. 필수 리뷰어 같은 보호 규칙을 따로 설정했다면 실행할 때마다 초기화된다. 이 저장소는 보호 규칙 없이 `develop` 브랜치 제한만 쓴다.
+- 변수를 맞추기 전에 `develop`에 머지하면 첫 배포가 인증 단계에서 실패한다. `sync-github.sh`를 먼저 실행한다.
 - 활성 색상 확인: `gcloud compute ssh`로 접속해 `cat /opt/mariajou/caddy/active-upstream.caddy`를 실행한다.
-- 이전 버전으로 되돌리기: GitHub Actions의 Deploy Dev에서 Run workflow를 눌러 되돌릴 이미지 태그(커밋 SHA 앞 7자리)를 입력한다. 태그는 `gcloud artifacts docker tags list <저장소 주소> --project "$PROJECT_ID"`로 확인한다. Registry는 최근 5개와 하루 안의 이미지만 남긴다.
+- 이전 버전으로 되돌리기: GitHub Actions의 Deploy Dev에서 Run workflow를 눌러 되돌릴 이미지 태그(커밋 SHA 앞 7자리)를 입력한다. 태그는 `gcloud artifacts docker tags list <저장소 주소> --project "$PROJECT_ID"`로 확인한다. Registry는 최근 5개와 하루 안의 이미지만 남긴다. 되돌린 뒤 `develop`에 다음 커밋이 들어가면 그 커밋이 다시 배포되므로, 문제의 커밋은 `develop`에서도 되돌린다.
 - 배포 중에는 두 버전이 같은 DB를 쓴다. 마이그레이션은 `architecture` 스킬의 `persistence.md`에 있는 호환 규칙을 따른다. 컬럼을 삭제한 배포 뒤에는 그 컬럼을 쓰는 버전으로 되돌릴 수 없다.
 - 두 색상이 겹치는 동안 JVM이 2개 실행된다. 배포 중 VM에서 swap 입출력이 계속되면 `machine_type`을 `e2-medium`으로 올린다.
 
