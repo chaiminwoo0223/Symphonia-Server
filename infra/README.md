@@ -30,7 +30,7 @@
 ./infra/scripts/sync-github.sh     # GitHub Actions 배포를 쓸 때. gh에 저장소 admin 계정으로 로그인해야 한다
 ```
 
-- `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 5개는 입력을 요청한다. FCM 키는 값 대신 JSON 파일의 경로를 입력한다.
+- `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 8개는 입력을 요청한다. 8개는 카카오 앱 ID, 구글 웹 클라이언트 ID, NAVER API HUB 키 2개, FCM 키, Grafana Cloud 연결 값 3개다. FCM 키는 값 대신 JSON 파일의 경로를 입력한다.
 - 반복해서 다시 만들며 검증할 때는 `ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory`를 붙여 `deploy.sh`를 실행한다. 같은 도메인의 인증서는 발급 횟수에 제한이 있다.
 
 ## 배포
@@ -47,6 +47,16 @@
 - 이전 버전으로 되돌리기: GitHub Actions의 Deploy Dev에서 Run workflow를 눌러 되돌릴 이미지 태그(커밋 SHA 앞 7자리)를 입력한다. 태그는 `gcloud artifacts docker tags list <저장소 주소> --project "$PROJECT_ID"`로 확인한다. Registry는 최근 5개와 하루 안의 이미지만 남긴다. 되돌리기도 일반 배포와 같은 `concurrency` 그룹이라 대기 중에 다른 배포가 들어오면 취소된다. 요청하기 전에 진행 중인 실행이 없는지 확인한다. 되돌린 뒤 `develop`에 다음 커밋이 들어가면 그 커밋이 다시 배포되므로, 문제의 커밋은 `develop`에서도 되돌린다.
 - 배포 중에는 두 버전이 같은 DB를 쓴다. 마이그레이션은 `architecture` 스킬의 `migration-compat.md`에 있는 호환 규칙을 따른다. 컬럼을 삭제한 배포 뒤에는 그 컬럼을 쓰는 버전으로 되돌릴 수 없고, 새 enum 값을 저장한 뒤에는 그 값을 읽지 못하는 버전으로 되돌릴 수 없다. 되돌리기는 이미지 태그만 확인하므로 되돌리기 전에 직접 확인한다. 앱이 둘 떠 있는 동안 DB 연결도 두 배이므로 `DB_POOL_SIZE`를 올릴 때는 두 배로 계산한다.
 - 두 색상이 겹치는 동안 JVM이 2개 실행된다. 배포 중 VM에서 swap 입출력이 계속되면 `machine_type`을 `e2-medium`으로 올린다.
+
+## 지표
+
+앱 VM의 `alloy` 컨테이너가 앱(두 색상), 호스트, Redis, Cloud SQL의 지표를 Grafana Cloud로 보낸다. 설정은 `deploy/dev/alloy/config.alloy`에 있다.
+
+- Grafana Cloud 스택을 만들고 메트릭 쓰기 권한이 있는 API 토큰을 발급해 `GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`으로 등록한다. 주소와 사용자 ID는 스택의 Prometheus 연결 정보에 있다.
+- 이미 만든 환경에서 처음 켜려면 `up.sh`를 다시 실행해 secret을 만들고 값을 입력한 뒤 `deploy.sh`를 실행한다. 값이 없으면 `write_env`가 중단되므로 GitHub Actions 배포도 그 전에는 실패한다.
+- 유휴 색상은 내려가 있으므로 그 색상의 `up`이 0인 것은 정상이다.
+- 지표 수집이 실패해도 배포는 성공하고 경고만 남는다. `docker compose logs alloy`로 원인을 확인한다.
+- `config.alloy`를 바꾸면 `docker run --rm -v "$PWD/deploy/dev/alloy:/cfg:ro" grafana/alloy:v1.22.0 validate /cfg/config.alloy`로 확인한다.
 
 ## 내리기
 

@@ -28,3 +28,12 @@
 - 두 색상이 겹치는 동안 JVM이 2개이므로 색상마다 `mem_limit`과 `stop_grace_period: 40s`를 둔다. `stop_grace_period`는 앱의 종료 대기(30초)보다 길어야 요청이 끊기지 않는다.
 - 컨테이너 로그는 `json-file`의 `max-size`와 `max-file`로 제한한다. 이미지는 배포가 끝날 때 쓰지 않는 것을 지운다.
 - 지표와 로그 수집을 추가할 때는 두 색상 컨테이너를 모두 대상으로 한다.
+
+## 지표
+
+- 지표는 앱 VM의 Compose에서 실행하는 Grafana Alloy(`alloy`)가 수집해 Grafana Cloud로 보낸다. 설정은 `deploy/dev/alloy/config.alloy`가 단일 소스이고, 바꾸면 `alloy validate`와 `alloy fmt`로 확인한다.
+- 앱은 `app-blue:8081`과 `app-green:8081`을 컨테이너 네트워크 안에서 수집한다. 유휴 색상은 내려가 있어 `up`이 0이므로 이 값만으로 장애로 보지 않는다.
+- 호스트 지표는 `prometheus.exporter.unix`의 collector를 `cpu`, `meminfo`, `vmstat`, `loadavg`로 제한한다. 기본값은 호스트당 1천 개가 넘는 시리즈를 만들어 무료 한도(활성 시리즈 1만 개)를 쓴다. collector를 늘리면 활성 시리즈 수를 다시 확인한다.
+- 모든 지표에는 `environment` 라벨 하나만 붙인다. 요청 id, 회원 id, IP처럼 값이 늘어나는 항목은 라벨로 쓰지 않는다.
+- Grafana 연결 값(`GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`)은 `infra/secrets.txt`에 이름만 적고 값은 Secret Manager에 둔다.
+- 앱 VM의 서비스 계정에는 `roles/monitoring.viewer`만 더해 Cloud SQL 지표를 읽는다. 지표 수집이 실패해도 배포를 막지 않고 경고만 남긴다.
