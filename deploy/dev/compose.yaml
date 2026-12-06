@@ -27,23 +27,43 @@ x-app-environment: &app-environment
   # 앱 포트에는 같은 네트워크의 Caddy만 접근한다. Caddy가 보낸 X-Forwarded-For만 신뢰한다.
   TRUSTED_PROXIES: 172.30.0.0/24
 
+# 컨테이너 로그는 크기를 제한하지 않으면 VM 디스크를 채운다. 크기를 넘으면 오래된 파일부터 지운다.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+# 블루그린 배포에서 두 색상이 같은 설정을 쓴다. 활성 색상은 caddy/active-upstream.caddy가 가리키고, 배포 스크립트(remote.sh)가 유휴 색상만 기동한다.
+x-app: &app
+  environment: *app-environment
+  volumes:
+    # DB_URL의 sslrootcert가 읽는 Cloud SQL 서버 인증서다.
+    - ./certs:/app/certs:ro
+  # 두 색상이 겹치는 동안 JVM 2개가 실행된다. 겹치는 시간은 헬스 확인부터 이전 색상 종료까지다.
+  mem_limit: 768m
+  restart: unless-stopped
+  # 앱이 진행 중인 요청을 최대 30초 기다리므로 Docker의 기본 종료 대기 10초보다 길게 둔다.
+  stop_grace_period: 40s
+  logging: *logging
+  depends_on:
+    redis:
+      condition: service_healthy
+
 services:
-  app:
-    image: ${APP_IMAGE:?}
-    environment: *app-environment
+  # 이미지는 색상마다 따로 지정해, 활성 색상을 그대로 둔 채 유휴 색상만 새 이미지로 바꾼다.
+  app-blue:
+    <<: *app
+    image: ${APP_BLUE_IMAGE:?}
     ports:
-      # management 포트는 VM 안에서만 접근한다. 앱 포트는 게시하지 않고 Caddy를 거친다.
+      # management 포트는 VM 안에서만 접근한다. 색상마다 호스트 포트를 달리해 배포 스크립트가 헬스를 확인한다. 앱 포트는 게시하지 않고 Caddy를 거친다.
       - '127.0.0.1:8081:8081'
-    volumes:
-      # DB_URL의 sslrootcert가 읽는 Cloud SQL 서버 인증서다.
-      - ./certs:/app/certs:ro
-    mem_limit: 768m
-    restart: unless-stopped
-    # 앱이 진행 중인 요청을 최대 30초 기다리므로 Docker의 기본 종료 대기 10초보다 길게 둔다.
-    stop_grace_period: 40s
-    depends_on:
-      redis:
-        condition: service_healthy
+
+  app-green:
+    <<: *app
+    image: ${APP_GREEN_IMAGE:?}
+    ports:
+      - '127.0.0.1:8082:8081'
 
   redis:
     image: redis:8.8
@@ -62,6 +82,7 @@ services:
     volumes:
       - redis-data:/data
     mem_limit: 256m
+    logging: *logging
     # mem_limit과 같게 두면 이 컨테이너는 swap을 쓰지 않는다. swap된 Redis는 명령 타임아웃(300ms)을 넘길 수 있다.
     memswap_limit: 256m
     restart: unless-stopped
@@ -81,15 +102,18 @@ services:
       - '80:80'
       - '443:443'
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # 파일이 아닌 디렉터리를 마운트해, 배포가 active-upstream.caddy를 교체해도 실행 중인 컨테이너에 보이게 한다.
+      - ./caddy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     mem_limit: 128m
     restart: unless-stopped
+    logging: *logging
 
   # 카탈로그 적재는 배포와 분리해 수동으로 실행한다. 명령은 `docker compose run --rm import-catalog`이다.
   import-catalog:
     profiles: [import]
+    # 활성 색상의 이미지다. 배포가 끝날 때 remote.sh가 갱신한다.
     image: ${APP_IMAGE:?}
     command:
       - --import.catalog.enabled=true
@@ -102,6 +126,7 @@ services:
       - ${IMPORT_DATA_DIR:-./import-data}:/app/scripts/import/data:ro
       - ./certs:/app/certs:ro
     mem_limit: 768m
+    logging: *logging
     depends_on:
       redis:
         condition: service_healthy

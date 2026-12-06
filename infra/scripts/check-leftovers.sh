@@ -31,6 +31,7 @@ check "VPC" compute networks list --filter="name~^${NAME}" --format='value(name)
 check "Cloud SQL" sql instances list --format='value(name)'
 check "Artifact Registry" artifacts repositories list --format='value(name)'
 check "secret" secrets list --format='value(name)'
+check "Workload Identity 풀" iam workload-identity-pools list --location=global --format='value(name)'
 check "서비스 계정" iam service-accounts list --filter="email~^${NAME}" --format='value(email)'
 check "버킷" storage buckets list --format='value(name)'
 
