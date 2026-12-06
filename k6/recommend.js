@@ -103,7 +103,10 @@ function parseBody(response) {
 }
 
 export default function () {
-    const response = http.get(`${BASE_URL}/api/v1/pairings/recommendations?${buildQueryString()}`);
+    // 쿼리 문자열이 요청마다 달라 기본 name(URL)과 url 태그가 요청마다 새 값이 된다. 활성 시리즈가 늘지 않게 name을 고정한다.
+    const response = http.get(`${BASE_URL}/api/v1/pairings/recommendations?${buildQueryString()}`, {
+        tags: { name: 'GET /api/v1/pairings/recommendations' },
+    });
     const body = parseBody(response);
 
     const isSuccess = check(response, {
