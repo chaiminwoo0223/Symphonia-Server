@@ -10,7 +10,7 @@
 |---|---|---|
 | 🍶 페어링 추천 | 자리에 맞는 술과 안주 조합을 추천하고 피드백을 다음 추천에 반영합니다. | [페어링 추천](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/페어링-추천) |
 | 🧾 술자리 정산 | 참여자가 QR로 참여해 낼 금액을 확인하고 송금합니다. | [모임과 정산](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/모임과-정산), [개인정보 보호](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/개인정보-보호) |
-| 🔔 모임장 알림 | 기록 마감이 다가오거나 송금 확인이 필요하면 모임장에게 알립니다. | [알림](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/알림) |
+| 🔔 모임장 알림 | 기록 마감이 다가오거나 모임장이 결제자인 송금의 확인이 필요하면 알립니다. | [알림](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/알림) |
 | 📍 맛집 검색 | 고른 안주를 곁들일 가게를 지역명으로 찾습니다. | [맛집 조회](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/맛집-조회) |
 
 ---
