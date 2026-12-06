@@ -14,6 +14,12 @@ while read -r secret <&3; do
         DB_PASSWORD | REDIS_PASSWORD) value="$(openssl rand -hex 24)" ;;
         JWT_SECRET) value="$(openssl rand -base64 48 | tr -d '\n')" ;;
         GATHERING_MASTER_KEY) value="$(openssl rand -base64 32)" ;;
+        FCM_SERVICE_ACCOUNT)
+            # base64로 인코딩한 키가 터미널의 한 줄 입력 한도(1024바이트)보다 길어서 파일 경로를 입력받는다.
+            read -r -p "FCM 서비스 계정 키 JSON 파일의 경로를 입력하세요: " key_file
+            [ -f "$key_file" ] || die "파일이 없습니다: ${key_file}"
+            value="$(base64 < "$key_file" | tr -d '\n')"
+            ;;
         *)
             read -r -s -p "${secret} 값을 입력하세요: " value
             echo
