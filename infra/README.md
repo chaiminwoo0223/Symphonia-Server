@@ -17,7 +17,7 @@
 1. dev 전용 GCP 프로젝트를 만들고 결제를 연결한다.
 2. Terraform 1.11 이상, gcloud, Docker, jq를 설치한다.
 3. `gcloud auth login`과 `gcloud auth application-default login`을 실행한다.
-4. 카카오 앱 ID, 구글 웹 클라이언트 ID, NAVER API HUB 키를 준비한다.
+4. 카카오 앱 ID, 구글 웹 클라이언트 ID, NAVER API HUB 키, FCM 서비스 계정 키 JSON 파일을 준비한다.
 5. `export PROJECT_ID=<프로젝트 ID>`를 실행한다. 모든 스크립트가 이 값을 요구한다.
 
 ## 처음 배포
@@ -29,7 +29,7 @@
 ./infra/scripts/import-catalog.sh
 ```
 
-- `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 4개는 입력을 요청한다.
+- `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 5개는 입력을 요청한다. FCM 키는 값 대신 JSON 파일의 경로를 입력한다.
 - 반복해서 다시 만들며 검증할 때는 `ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory`를 붙여 `deploy.sh`를 실행한다. 같은 도메인의 인증서는 발급 횟수에 제한이 있다.
 
 ## 내리기
@@ -40,7 +40,7 @@ dev 데이터는 보존하지 않는다. 쓰지 않을 때는 전부 삭제한�
 ./infra/scripts/teardown.sh        # 프로젝트 ID를 입력해 확인한다
 ```
 
-`teardown.sh`는 `loadgen`, `app`, `persistent`를 차례로 삭제하고 상태 버킷을 지운 뒤, `check-leftovers.sh`로 남은 리소스를 확인한다. 실패하면 원인을 고친 뒤 다시 실행한다. 삭제 후에는 DuckDNS 레코드를 지우거나 바꾼다. GCP 감사 로그, 결제 내역, 인증서 투명성 로그는 바로 지울 수 없다.
+`teardown.sh`는 `loadgen`, `app`, `persistent`를 차례로 삭제하고 상태 버킷을 지운 뒤, `check-leftovers.sh`로 남은 리소스를 확인한다. 실패하면 원인을 고친 뒤 다시 실행한다. 삭제 후에는 DuckDNS 레코드를 지우거나 바꾼다. GCP 감사 로그, 결제 내역, 인증서 투명성 로그는 바로 지울 수 없다. Compute API를 켜면 GCP가 만드는 `default` VPC와 기본 방화벽은 남지만 과금되지 않는다.
 
 `down.sh`는 `teardown.sh`가 VM을 지울 때 쓴다. 단독으로 실행하면 DB와 고정 IP의 요금이 계속 발생한다.
 
