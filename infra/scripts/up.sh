@@ -6,12 +6,10 @@ source "$(dirname "$0")/common.sh"
 
 tf_init persistent
 
-# DB 사용자를 만들기 전에 비밀번호가 등록돼 있어야 해서, 처음 한 번은 secret부터 만든다.
-# secret은 한 번에 모두 만들어지므로 DB_PASSWORD의 존재로 판단한다. 버전 조회는 secret이 있어야 가능하다.
-if ! secret_exists DB_PASSWORD; then
-    log "secret을 먼저 만듭니다"
-    TF_VAR_db_password="unused" tf persistent apply -target=google_secret_manager_secret.app
-fi
+# DB 사용자를 만들기 전에 비밀번호가 등록돼 있어야 해서, secret부터 만든다.
+# 일부만 만들어진 채 중단됐어도 빠진 것을 채우도록 매번 적용한다. 이미 모두 있으면 변경 없이 끝난다.
+log "secret을 먼저 적용합니다"
+TF_VAR_db_password="unused" tf persistent apply -target=google_secret_manager_secret.app
 "${INFRA}/scripts/secrets.sh"
 
 log "persistent를 적용합니다"
