@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 
-# 배포는 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다. 대기 중인 실행은 최신 하나만 남는다.
+# 배포는 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다. 대기 중인 실행은 최신 하나만 남으므로, 대기 중인 되돌리기는 뒤따른 실행에 밀려 취소될 수 있다.
 concurrency:
   group: deploy-dev
   cancel-in-progress: false

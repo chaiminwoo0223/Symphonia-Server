@@ -40,7 +40,7 @@ x-app: &app
   volumes:
     # DB_URL의 sslrootcert가 읽는 Cloud SQL 서버 인증서다.
     - ./certs:/app/certs:ro
-  # 두 색상이 겹치는 동안 JVM 2개가 실행된다. 겹치는 시간은 유휴 색상 기동부터 이전 색상 종료까지다.
+  # 두 색상이 겹치는 동안 JVM 2개가 실행된다. 겹치는 시간은 유휴 색상 기동부터 전환 뒤 안정 확인을 마치고 이전 색상이 종료될 때까지다.
   mem_limit: 768m
   restart: unless-stopped
   # 앱이 진행 중인 요청을 최대 30초 기다리므로 Docker의 기본 종료 대기 10초보다 길게 둔다.
