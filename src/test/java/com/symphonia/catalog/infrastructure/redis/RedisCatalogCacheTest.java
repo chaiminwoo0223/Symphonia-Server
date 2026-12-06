@@ -10,6 +10,8 @@ import com.symphonia.catalog.domain.vo.AllergyType;
 import com.symphonia.catalog.domain.vo.AnjuBase;
 import com.symphonia.catalog.domain.vo.DrinkCategory;
 import com.symphonia.catalog.domain.vo.ServingStyle;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -26,15 +28,19 @@ import tools.jackson.databind.json.JsonMapper;
 class RedisCatalogCacheTest extends RedisRepositoryTest {
 
     private static final String KEY = "catalog:v2";
+    private static final String LOOKUPS = "symphonia.catalog.cache.lookups";
 
     @Autowired private StringRedisTemplate redisTemplate;
 
+    private MeterRegistry meterRegistry;
     private RedisCatalogCache catalogCache;
 
     // 슬라이스 테스트에는 JsonMapper 빈이 없어 직접 만든다.
     @BeforeEach
     void setUp() {
-        catalogCache = new RedisCatalogCache(redisTemplate, JsonMapper.builder().build());
+        meterRegistry = new SimpleMeterRegistry();
+        catalogCache =
+                new RedisCatalogCache(redisTemplate, JsonMapper.builder().build(), meterRegistry);
     }
 
     @Nested
@@ -89,6 +95,71 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
 
             // then
             assertThat(result).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("find 메서드의 조회 지표는")
+    class FindLookupMetrics {
+
+        @Test
+        @DisplayName("값이 있으면 hit만 센다")
+        void shouldCountHitWhenCatalogExists() {
+            // given
+            catalogCache.put(catalog());
+
+            // when
+            catalogCache.find();
+
+            // then
+            assertThat(lookups("hit")).isEqualTo(1);
+            assertThat(lookups("miss")).isZero();
+            assertThat(lookups("error")).isZero();
+        }
+
+        @Test
+        @DisplayName("값이 없으면 miss만 센다")
+        void shouldCountMissWhenKeyNotExists() {
+            // when
+            catalogCache.find();
+
+            // then
+            assertThat(lookups("hit")).isZero();
+            assertThat(lookups("miss")).isEqualTo(1);
+            assertThat(lookups("error")).isZero();
+        }
+
+        @Test
+        @DisplayName("값이 JSON null이면 miss로 센다")
+        void shouldCountMissWhenValueIsJsonNull() {
+            // given
+            redisTemplate.opsForValue().set(KEY, "null");
+
+            // when
+            catalogCache.find();
+
+            // then
+            assertThat(lookups("miss")).isEqualTo(1);
+            assertThat(lookups("error")).isZero();
+        }
+
+        @Test
+        @DisplayName("값을 역직렬화하지 못하면 error만 센다")
+        void shouldCountErrorWhenValueIsBroken() {
+            // given
+            redisTemplate.opsForValue().set(KEY, "깨진 값");
+
+            // when
+            catalogCache.find();
+
+            // then
+            assertThat(lookups("hit")).isZero();
+            assertThat(lookups("miss")).isZero();
+            assertThat(lookups("error")).isEqualTo(1);
+        }
+
+        private double lookups(String result) {
+            return meterRegistry.get(LOOKUPS).tag("result", result).counter().count();
         }
     }
 
