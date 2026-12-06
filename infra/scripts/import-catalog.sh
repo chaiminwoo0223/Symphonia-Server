@@ -4,5 +4,6 @@ source "$(dirname "$0")/common.sh"
 
 "${ROOT}/scripts/import/fetch-bjcp.sh"
 
+trap cleanup_upload EXIT
 upload "${ROOT}/scripts/import/data/bjcp" "${ROOT}/scripts/import/data/x-wines"
-vm_ssh "sudo bash /opt/mariajou/remote.sh import"
+vm_ssh "sudo env UPLOAD_DIR='${REMOTE_UPLOAD_DIR}' bash /opt/mariajou/remote.sh import"

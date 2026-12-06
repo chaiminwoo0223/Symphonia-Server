@@ -23,5 +23,6 @@ if [ -n "${DB_URL:-}" ]; then
     settings=("'${DB_URL}'" "'${DB_USERNAME}'" "'${ACME_CA:-}'" "'${DB_POOL_SIZE:-}'")
 fi
 
+trap cleanup_upload EXIT
 upload "${files[@]}"
-vm_ssh "sudo bash /tmp/mariajou-upload/remote.sh deploy '${PROJECT_ID}' '${image}' ${settings[*]:-}"
+vm_ssh "sudo env UPLOAD_DIR='${REMOTE_UPLOAD_DIR}' bash '${REMOTE_UPLOAD_DIR}/remote.sh' deploy '${PROJECT_ID}' '${image}' ${settings[*]:-}"
