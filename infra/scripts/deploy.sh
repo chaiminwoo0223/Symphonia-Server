@@ -17,6 +17,6 @@ trap 'rm -rf "$work"' EXIT
 export SERVER_CA_FILE="${work}/server-ca.pem"
 tf persistent output -raw db_server_ca_cert > "$SERVER_CA_FILE"
 
-tag="$(git -C "$ROOT" rev-parse --short HEAD)"
+tag="$(git -C "$ROOT" rev-parse --short=7 HEAD)"
 "${INFRA}/scripts/build-push.sh" "$tag"
 "${INFRA}/scripts/release.sh" "$tag"

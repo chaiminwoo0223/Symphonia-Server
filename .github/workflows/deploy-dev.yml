@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 
-# 배포는 순서대로 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다.
+# 배포는 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다. 대기 중인 실행은 최신 하나만 남는다.
 concurrency:
   group: deploy-dev
   cancel-in-progress: false
@@ -41,21 +41,42 @@ jobs:
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
     steps:
+      # 이전 커밋의 CI를 다시 실행해 성공해도 develop의 최신 커밋이 아니면 배포하지 않는다. 최신 커밋 위에 이전 버전이 배포되는 것을 막는다.
+      - name: 배포 대상 확인
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -n "$HEAD_SHA" ]; then
+            latest="$(gh api "repos/${GITHUB_REPOSITORY}/commits/develop" --jq .sha)"
+            if [ "$latest" != "$HEAD_SHA" ]; then
+              echo "::notice::${HEAD_SHA}은 develop의 최신 커밋(${latest})이 아니라서 배포하지 않습니다"
+              echo "deploy=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
+        if: steps.target.outputs.deploy == 'true'
         with:
           # CI를 통과한 커밋을 배포한다. 그 사이에 develop에 커밋이 더 쌓여도 검증하지 않은 코드가 나가지 않는다.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - uses: google-github-actions/auth@v3
+        if: steps.target.outputs.deploy == 'true'
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
 
       - uses: google-github-actions/setup-gcloud@v3
+        if: steps.target.outputs.deploy == 'true'
 
       - name: 이미지 태그 결정
         id: image
+        if: steps.target.outputs.deploy == 'true'
         env:
           INPUT_TAG: ${{ inputs.image_tag }}
         run: |
@@ -64,13 +85,14 @@ jobs:
             echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+            echo "tag=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 이미지 빌드와 push
-        if: steps.image.outputs.build == 'true'
+        if: steps.target.outputs.deploy == 'true' && steps.image.outputs.build == 'true'
         run: ./infra/scripts/build-push.sh "${{ steps.image.outputs.tag }}"
 
       - name: VM에 배포
+        if: steps.target.outputs.deploy == 'true'
         run: ./infra/scripts/release.sh "${{ steps.image.outputs.tag }}"
