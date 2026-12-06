@@ -141,7 +141,7 @@ class LoginServiceTest extends UnitTest {
 ## 부하테스트
 
 - 부하테스트 도구는 K6다.
-- 범위는 `pairing`의 `GET /api/v1/pairings/recommendations`를 로컬과 dev 프로파일에서 실행하는 것이다. GCP 실행 위치, Grafana Alloy 연동, 인증이 필요한 엔드포인트는 별도 이슈에서 다룬다.
+- 범위는 `pairing`의 `GET /api/v1/pairings/recommendations`를 로컬과 dev 프로파일에서 실행하는 것이다. dev에서는 k6 VM에서 실행하고 결과를 Grafana Cloud로 보낸다(`k6/README.md`). 참여 요청의 구글 ID 토큰은 임시 키로 서명하고 테스트용 JWKS로 검증하며, 앱의 검증 코드는 우회하지 않는다. k6 요청의 `name` 태그는 경로로 고정해 활성 시리즈가 늘지 않게 한다.
 - 스트레스와 스파이크 테스트는 prod와 같은 사양의 dev에서만 실행하고, 로컬 결과는 한계 값으로 인용하지 않는다.
 - 스파이크 테스트는 `gathering`의 참여 요청(`POST /api/v1/participants`)을 대상으로 `k6/gathering-join-spike.js`에 둔다. 상한 초과 여부, 오류율, 응답 시간을 임계값으로 판정한다.
 - prod에는 부하테스트를 실행하지 않는다.

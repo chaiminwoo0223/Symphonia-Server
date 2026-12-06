@@ -37,3 +37,11 @@
 - 모든 지표에는 `environment` 라벨 하나만 붙인다. 요청 id, 회원 id, IP처럼 값이 늘어나는 항목은 라벨로 쓰지 않는다.
 - Grafana 연결 값(`GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`)은 `infra/secrets.txt`에 이름만 적고 값은 Secret Manager에 둔다.
 - 앱 VM의 서비스 계정에는 `roles/monitoring.viewer`만 더해 Cloud SQL 지표를 읽는다. 지표 수집이 실패해도 배포를 막지 않고 경고만 남긴다.
+
+## 부하 테스트 연동
+
+- k6 VM(`loadgen`)은 전용 서비스 계정으로 `JWT_SECRET`, `GOOGLE_CLIENT_ID`, Grafana 연결 값 3개만 읽는다. `k6-run`이 VM에서 직접 읽어 환경변수로만 넘기고 명령 인자에 남기지 않는다.
+- 참여 요청의 구글 ID 토큰은 k6 VM이 부팅할 때 만든 임시 RSA 키로 서명한다. 앱은 `GOOGLE_JWKS_URI`가 가리키는 k6 VM의 JWKS로 검증하고, 검증 코드는 바꾸지 않는다. 키는 VM과 함께 사라진다.
+- `GOOGLE_JWKS_URI`는 `loadtest-auth.sh on|off`로만 바꾸고, prod에는 설정하지 않는다. 테스트가 끝나면 `off`를 실행한다. `loadgen.sh down`은 값이 남아 있으면 멈춘다.
+- JWKS 포트(8000)는 앱 VM(`web` 태그)에서 오는 요청만 받는다.
+- k6 결과는 Grafana Cloud로 직접 보낸다. 모든 k6 요청의 `name` 태그를 경로로 고정한다.
