@@ -1,0 +1,76 @@
+// 앱 VM의 지표를 Grafana Cloud로 보낸다. 연결 값은 compose.yaml이 환경변수로 넘긴다.
+
+prometheus.remote_write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_METRICS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_METRICS_USERNAME")
+			password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+		}
+	}
+
+	// 모든 지표에 붙는다. 활성 시리즈 수에 들어가므로 값은 하나만 쓴다.
+	external_labels = {
+		environment = "dev",
+	}
+}
+
+// 블루그린의 두 색상을 모두 수집한다. 유휴 색상은 내려가 있어 up이 0이므로 이 값만으로 장애로 판단하지 않는다.
+// management 포트는 컨테이너 네트워크 안에서 직접 접근하므로 호스트 포트를 거치지 않는다.
+prometheus.scrape "app" {
+	targets = [
+		{"__address__" = "app-blue:8081", "color" = "blue"},
+		{"__address__" = "app-green:8081", "color" = "green"},
+	]
+	metrics_path    = "/actuator/prometheus"
+	job_name        = "symphonia"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// 기본 collector는 호스트당 1천 개가 넘는 시리즈를 만들어 무료 한도(활성 시리즈 1만 개)를 크게 쓴다.
+// 부하 생성기가 한계인지, 앱 VM이 swap하는지 보는 데 필요한 CPU, 메모리, swap, 부하만 남긴다.
+// 이 collector들이 읽는 /proc 파일은 컨테이너 안에서도 호스트 전체 값이라 호스트 경로를 마운트하지 않는다.
+prometheus.exporter.unix "host" {
+	set_collectors = ["cpu", "meminfo", "vmstat", "loadavg"]
+}
+
+prometheus.scrape "host" {
+	targets         = prometheus.exporter.unix.host.targets
+	job_name        = "host"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// noeviction이라 메모리가 가득 차면 리프레시 토큰 저장이 실패한다. 사용 메모리와 거절된 명령을 본다.
+prometheus.exporter.redis "cache" {
+	redis_addr     = "redis:6379"
+	redis_password = sys.env("REDIS_PASSWORD")
+}
+
+prometheus.scrape "redis" {
+	targets         = prometheus.exporter.redis.cache.targets
+	job_name        = "redis"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// Cloud SQL 지표는 60초 간격이고 최대 165초 늦게 보인다. 앱 VM의 서비스 계정(monitoring.viewer)으로 읽는다.
+prometheus.exporter.gcp "cloud_sql" {
+	project_ids      = [sys.env("GCP_PROJECT_ID")]
+	metrics_prefixes = [
+		"cloudsql.googleapis.com/database/cpu",
+		"cloudsql.googleapis.com/database/memory",
+		"cloudsql.googleapis.com/database/disk",
+		"cloudsql.googleapis.com/database/network/connections",
+		"cloudsql.googleapis.com/database/postgresql/num_backends",
+	]
+}
+
+prometheus.scrape "cloud_sql" {
+	targets         = prometheus.exporter.gcp.cloud_sql.targets
+	job_name        = "cloud-sql"
+	scrape_interval = "60s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}

@@ -13,7 +13,7 @@ gc artifacts docker images describe "$image" > /dev/null 2>&1 ||
 
 wait_for_vm
 
-files=("${ROOT}/deploy/dev/compose.yaml" "${ROOT}/deploy/dev/Caddyfile" "${ROOT}/deploy/dev/remote.sh" "${INFRA}/secrets.txt")
+files=("${ROOT}/deploy/dev/compose.yaml" "${ROOT}/deploy/dev/Caddyfile" "${ROOT}/deploy/dev/remote.sh" "${ROOT}/deploy/dev/alloy/config.alloy" "${INFRA}/secrets.txt")
 settings=()
 if [ -n "${DB_URL:-}" ]; then
     [ -n "${DB_USERNAME:-}" ] && [ -n "${SERVER_CA_FILE:-}" ] || die "DB_URL을 지정하면 DB_USERNAME과 SERVER_CA_FILE도 필요합니다"
