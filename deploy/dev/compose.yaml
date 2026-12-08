@@ -116,6 +116,8 @@ services:
   # 지표 수집이 실패해도 요청 처리에는 영향이 없어 앱이 이 서비스를 기다리지 않는다.
   alloy:
     image: grafana/alloy:v1.22.0
+    # 호스트 지표의 instance 라벨이 된다. 정하지 않으면 컨테이너 id라 배포마다 새 시리즈가 생긴다.
+    hostname: mariajou-dev-app
     command:
       - run
       - --storage.path=/var/lib/alloy/data

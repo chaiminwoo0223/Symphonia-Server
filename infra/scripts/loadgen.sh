@@ -25,7 +25,9 @@ case "${1:-}" in
         ;;
     down)
         # 앱이 이미 없으면 접속에 실패하므로 확인하지 못한 채로 지운다.
-        if vm_ssh "sudo grep -q '^GOOGLE_JWKS_URI=' /opt/mariajou/settings.env" > /dev/null 2>&1; then
+        # off의 재배포가 실패하면 settings.env에서는 지워졌어도 실행 중인 앱은 테스트 JWKS(http)를 쓰므로 컨테이너도 확인한다.
+        if vm_ssh "sudo grep -q '^GOOGLE_JWKS_URI=' /opt/mariajou/settings.env ||
+            sudo docker ps -q | xargs -r sudo docker inspect --format '{{json .Config.Env}}' | grep -q 'GOOGLE_JWKS_URI=http://'" > /dev/null 2>&1; then
             die "앱이 아직 테스트 JWKS를 쓰고 있습니다. loadtest-auth.sh off를 먼저 실행하세요"
         fi
         tf_init loadgen

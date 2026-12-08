@@ -13,7 +13,7 @@ secret() {
     project="$(metadata project/project-id)"
     token="$(metadata instance/service-accounts/default/token | jq -r .access_token)"
     printf 'header = "Authorization: Bearer %s"\n' "$token" |
-        curl -fsS --config - \
+        curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --config - \
             "https://secretmanager.googleapis.com/v1/projects/${project}/secrets/$1/versions/latest:access" |
         jq -r .payload.data | base64 -d
 }
@@ -65,16 +65,19 @@ systemctl restart loadtest-jwks
 
 metadata instance/attributes/alloy-config > /etc/alloy/config.alloy
 chmod 644 /etc/alloy/config.alloy
-(
-    umask 077
-    cat > /etc/default/alloy <<ENV
+# heredoc 안에서 읽으면 실패해도 빈 값으로 넘어가므로, 먼저 변수에 담는다.
+metrics_url="$(secret GRAFANA_CLOUD_METRICS_URL)"
+metrics_username="$(secret GRAFANA_CLOUD_METRICS_USERNAME)"
+api_token="$(secret GRAFANA_CLOUD_API_TOKEN)"
+# 패키지가 먼저 만든 파일은 권한이 유지되므로, 토큰을 쓰기 전에 root만 읽을 수 있게 만든다.
+install -m 600 /dev/null /etc/default/alloy
+cat > /etc/default/alloy <<ENV
 CONFIG_FILE="/etc/alloy/config.alloy"
 CUSTOM_ARGS="--disable-reporting"
 RESTART_ON_UPGRADE=true
-GRAFANA_CLOUD_METRICS_URL="$(secret GRAFANA_CLOUD_METRICS_URL)"
-GRAFANA_CLOUD_METRICS_USERNAME="$(secret GRAFANA_CLOUD_METRICS_USERNAME)"
-GRAFANA_CLOUD_API_TOKEN="$(secret GRAFANA_CLOUD_API_TOKEN)"
+GRAFANA_CLOUD_METRICS_URL="${metrics_url}"
+GRAFANA_CLOUD_METRICS_USERNAME="${metrics_username}"
+GRAFANA_CLOUD_API_TOKEN="${api_token}"
 ENV
-)
 systemctl enable alloy
 systemctl restart alloy
