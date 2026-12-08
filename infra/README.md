@@ -35,7 +35,7 @@
 
 ## 배포
 
-`develop`에 머지하면 GitHub Actions의 CI/CD 실행에서 `check`가 성공한 뒤 `deploy` job(`deploy-dev.yml`)이 이미지를 빌드해 배포한다. 배포 단계는 로컬 `deploy.sh`와 같은 `build-push.sh`, `release.sh`, VM의 `remote.sh`를 쓴다.
+`develop`에 머지하면 GitHub Actions의 CI/CD 실행에서 `check`가 성공한 뒤 `deploy` job(`ci-cd.yml`)이 이미지를 빌드해 배포한다. 배포 단계는 로컬 `deploy.sh`와 같은 `build-push.sh`, `release.sh`, VM의 `remote.sh`를 쓴다.
 
 - 블루그린이다. 유휴 색상(`app-blue` 또는 `app-green`)에 새 버전을 띄워 `/actuator/health`가 통과하면 Caddy를 reload해 요청을 넘기고, 이전 색상은 진행 중인 요청이 끝나기를 기다렸다가 종료한다. 헬스 확인에 실패하면 전환하지 않고 이전 버전이 계속 요청을 받는다. 전환한 뒤에도 새 색상을 30초 동안 확인하고, 실패하면 이전 색상으로 되돌린 뒤 새 색상을 내린다.
 - 환경을 새로 올렸거나 DB를 다시 만들었다면 첫 배포는 로컬 `deploy.sh`로 한다. DB 접속 값은 로컬 `deploy.sh`만 VM에 전달하고, Actions는 VM에 있는 값을 쓴다.
@@ -44,7 +44,7 @@
 - 변수를 맞추기 전에 `develop`에 머지하면 첫 배포가 인증 단계에서 실패한다. `sync-github.sh`를 먼저 실행한다.
 - 배포는 SSH가 끊기거나 Actions가 취소돼도 VM에서 끝까지 실행된다. 진행 상황은 VM의 `/var/log/mariajou-deploy.log`에서 확인한다. 이 파일은 가장 최근 배포의 출력만 담는다.
 - 활성 색상 확인: `gcloud compute ssh`로 접속해 `cat /opt/mariajou/caddy/active-upstream.caddy`를 실행한다. 배포가 전환하는 도중에는 파일이 새 색상을 보여 주어도 Caddy가 아직 이전 색상으로 요청을 보낼 수 있으므로, 배포가 끝난 뒤 확인한다.
-- 이전 버전으로 되돌리기: GitHub Actions의 Deploy Dev에서 Run workflow를 눌러 되돌릴 이미지 태그(커밋 SHA 앞 7자리)를 입력한다. 태그는 `gcloud artifacts docker tags list <저장소 주소> --project "$PROJECT_ID"`로 확인한다. Registry는 최근 5개와 하루 안의 이미지만 남긴다. 되돌리기도 일반 배포와 같은 `concurrency` 그룹이라 대기 중에 다른 배포가 들어오면 취소된다. 자동 배포는 Deploy Dev 목록이 아니라 CI/CD 실행의 `deploy` job으로 보이므로, 요청하기 전에 `develop`의 CI/CD 실행과 Deploy Dev 실행이 모두 끝났는지 확인한다. 되돌린 뒤 `develop`에 다음 커밋이 들어가면 그 커밋이 다시 배포되므로, 문제의 커밋은 `develop`에서도 되돌린다.
+- 이전 버전으로 되돌리기: GitHub Actions의 CI/CD에서 Run workflow를 눌러 `develop` 브랜치를 선택하고 되돌릴 이미지 태그(커밋 SHA 앞 7자리)를 입력한다. 태그는 `gcloud artifacts docker tags list <저장소 주소> --project "$PROJECT_ID"`로 확인한다. Registry는 최근 5개와 하루 안의 이미지만 남긴다. 되돌리기도 일반 배포와 같은 `concurrency` 그룹이라 대기 중에 다른 배포가 들어오면 취소된다. 요청하기 전에 `develop`의 CI/CD 실행이 모두 끝났는지 확인한다. 되돌린 뒤 `develop`에 다음 커밋이 들어가면 그 커밋이 다시 배포되므로, 문제의 커밋은 `develop`에서도 되돌린다.
 - 배포 중에는 두 버전이 같은 DB를 쓴다. 마이그레이션은 `architecture` 스킬의 `migration-compat.md`에 있는 호환 규칙을 따른다. 컬럼을 삭제한 배포 뒤에는 그 컬럼을 쓰는 버전으로 되돌릴 수 없고, 새 enum 값을 저장한 뒤에는 그 값을 읽지 못하는 버전으로 되돌릴 수 없다. 되돌리기는 이미지 태그만 확인하므로 되돌리기 전에 직접 확인한다. 앱이 둘 떠 있는 동안 DB 연결도 두 배이므로 `DB_POOL_SIZE`를 올릴 때는 두 배로 계산한다.
 - 두 색상이 겹치는 동안 JVM이 2개 실행된다. 배포 중 VM에서 swap 입출력이 계속되면 `machine_type`을 `e2-medium`으로 올린다.
 

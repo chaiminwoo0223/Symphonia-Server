@@ -42,4 +42,4 @@ dev 인프라의 근거와 이력을 둔다. 현재 규칙은 `architecture` 스
 
 **(2026-12-08 결정, 이슈 #196)**: `GOOGLE_JWKS_URI`는 `JWKS_SWITCH`로 `remote.sh deploy`에 넘겨 배포 잠금과 이미지 확인 뒤에 바꾼다. 잠금 밖에서 먼저 저장하면 중단한 요청의 값을 다음 CI 배포가 적용하기 때문이다. 전환에 실패하면 테스트 JWKS를 지운다. 이전 값을 복원하는 안은 `off`가 실패했을 때 테스트 JWKS를 다시 저장하게 되어 택하지 않았다.
 
-**(2026-12-08 결정, 이슈 #255)**: `ci.yml`의 `deploy` job이 `check` 성공 뒤 `deploy-dev.yml`을 `workflow_call`로 호출한다. `workflow_run`으로 연결하면 배포가 CI와 별개의 실행으로 CI가 끝난 뒤에야 나타나고 실행 이름에 커밋 정보도 없어, 배포가 실행되지 않는 것처럼 보였다. 진행 중인 배포를 취소하지 않는 조건은 `concurrency`를 워크플로에서 job으로 옮겨 유지한다. `deploy-dev.yml`을 `ci.yml`에 합치는 안은 되돌리기(`workflow_dispatch`)가 `check`와 섞여 택하지 않았다. 실행 이름만 바꾸는 안은 배포가 여전히 별개의 실행이라 택하지 않았다.
+**(2026-12-08 결정, 이슈 #255)**: CI와 dev 배포를 `ci-cd.yml` 하나에 두고 `deploy` job이 `check` 성공 뒤에 실행한다. `workflow_run`으로 연결하면 배포가 CI와 별개의 실행으로 CI가 끝난 뒤에야 나타나고 실행 이름에 커밋 정보도 없어, 배포가 실행되지 않는 것처럼 보였다. 진행 중인 배포를 취소하지 않는 조건은 `concurrency`를 워크플로에서 job으로 옮겨 유지한다. 되돌리기(`workflow_dispatch`)도 같은 파일에 두고 `develop`에서 실행하면 `check`를 건너뛴다. `deploy-dev.yml`을 `workflow_call`로 호출하는 안은 파일이 둘로 남아 택하지 않았다. 파일 이름을 `deploy.yml`로 하는 안은 PR에서는 검증만 해서 택하지 않았다. 실행 이름만 바꾸는 안은 배포가 여전히 별개의 실행이라 택하지 않았다.

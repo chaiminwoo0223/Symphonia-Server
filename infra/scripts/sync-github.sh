@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GitHub의 dev environment를 만들고, 배포 워크플로(deploy-dev.yml)가 쓰는 변수를 persistent의 출력으로 맞춘다.
+# GitHub의 dev environment를 만들고, 배포 워크플로(ci-cd.yml)가 쓰는 변수를 persistent의 출력으로 맞춘다.
 # up.sh가 persistent를 새로 만들 때마다 Workload Identity Federation 풀의 이름이 바뀌므로, up.sh 뒤에 실행한다.
 source "$(dirname "$0")/common.sh"
 
