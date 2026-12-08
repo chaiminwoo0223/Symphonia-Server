@@ -48,6 +48,7 @@ public class SendNotificationService implements SendNotificationUseCase {
 
     private PushResult sendTo(String deviceToken, PushMessage message) {
         PushResult result = pushClient.send(deviceToken, message);
+        notificationMetricRecorder.recordPushed(message.type(), result);
         Optional.of(deviceToken)
                 .filter(_ -> result == PushResult.TOKEN_EXPIRED)
                 .ifPresent(deleteDeviceTokenUseCase::delete);

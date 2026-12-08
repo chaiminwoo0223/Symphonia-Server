@@ -1,8 +1,10 @@
 package com.symphonia.notification.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 
 import com.symphonia.UnitTest;
 import com.symphonia.notification.application.dto.command.SendNotificationCommand;
@@ -62,6 +64,15 @@ class SendNotificationServiceTest extends UnitTest {
             assertThat(result.pushResult()).isEqualTo(PushResult.DELIVERED);
             then(pushClient).should().send("alive", MESSAGE);
             then(notificationMetricRecorder).should().recordSent(NotificationType.SHARES_SENT);
+            then(notificationMetricRecorder)
+                    .should()
+                    .recordPushed(NotificationType.SHARES_SENT, PushResult.TOKEN_EXPIRED);
+            then(notificationMetricRecorder)
+                    .should()
+                    .recordPushed(NotificationType.SHARES_SENT, PushResult.FAILED);
+            then(notificationMetricRecorder)
+                    .should()
+                    .recordPushed(NotificationType.SHARES_SENT, PushResult.DELIVERED);
             then(deleteDeviceTokenUseCase).should().delete("expired");
             then(deleteDeviceTokenUseCase).shouldHaveNoMoreInteractions();
         }
@@ -80,7 +91,10 @@ class SendNotificationServiceTest extends UnitTest {
 
             // then
             assertThat(result.pushResult()).isEqualTo(PushResult.UNKNOWN);
-            then(notificationMetricRecorder).shouldHaveNoInteractions();
+            then(notificationMetricRecorder).should(never()).recordSent(any());
+            then(notificationMetricRecorder)
+                    .should()
+                    .recordPushed(NotificationType.SHARES_SENT, PushResult.UNKNOWN);
         }
 
         @Test
@@ -100,7 +114,7 @@ class SendNotificationServiceTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("모든 기기의 발송이 실패하면 실패를 반환하고 세지 않는다")
+        @DisplayName("모든 기기의 발송이 실패하면 실패를 반환하고 보낸 알림으로 세지 않는다")
         void shouldReturnFailedWhenEveryDeviceFails() {
             // given
             given(getDeviceTokensUseCase.getByMemberId(MEMBER_ID))
@@ -113,7 +127,7 @@ class SendNotificationServiceTest extends UnitTest {
 
             // then
             assertThat(result.pushResult()).isEqualTo(PushResult.FAILED);
-            then(notificationMetricRecorder).shouldHaveNoInteractions();
+            then(notificationMetricRecorder).should(never()).recordSent(any());
         }
     }
 }

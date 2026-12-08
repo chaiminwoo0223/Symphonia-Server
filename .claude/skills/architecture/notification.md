@@ -35,4 +35,5 @@
 - Android 채널 id와 태그 접두어는 `shares-sent`, `recording-closing`이다. data에는 알림 종류와 모임 id만 담는다.
 - 마감 임박 알림의 유효 시간(TTL)은 12시간이고, 송금 알림은 FCM 기본값을 쓴다.
 - 보낸 알림은 `symphonia.notification.sent` 카운터에 `type` 라벨로 센다.
+- 기기에 보낸 시도는 `symphonia.notification.pushes` 카운터에 `type`, `result` 라벨로 기기마다 센다.
 
