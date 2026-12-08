@@ -42,6 +42,6 @@
 
 - k6 VM(`loadgen`)은 전용 서비스 계정으로 `JWT_SECRET`, `GOOGLE_CLIENT_ID`, Grafana 연결 값 3개만 읽는다. `k6-run`이 VM에서 직접 읽어 환경변수로만 넘기고 명령 인자에 남기지 않는다.
 - 참여 요청의 구글 ID 토큰은 k6 VM이 부팅할 때 만든 임시 RSA 키로 서명한다. 앱은 `GOOGLE_JWKS_URI`가 가리키는 k6 VM의 JWKS로 검증하고, 검증 코드는 바꾸지 않는다. 키는 VM과 함께 사라진다.
-- `GOOGLE_JWKS_URI`는 `loadtest-auth.sh on|off`로만 바꾸고, prod에는 설정하지 않는다. 테스트가 끝나면 `off`를 실행한다. `loadgen.sh down`은 값이 남아 있거나, 앱 VM이 있는데 확인하지 못하면 멈춘다. `loadtest-auth.sh`의 재배포는 VM의 배포 잠금 안에서 현재 이미지가 그대로인지 확인하고, 바뀌었으면 중단한다.
+- `GOOGLE_JWKS_URI`는 `loadtest-auth.sh on|off`로만 바꾸고, prod에는 설정하지 않는다. 테스트가 끝나면 `off`를 실행한다. `loadgen.sh down`은 값이 남아 있거나, 앱 VM이 있는데 확인하지 못하면 멈춘다. `loadtest-auth.sh`의 재배포는 VM의 배포 잠금 안에서 현재 이미지가 그대로인지 확인한 뒤에만 `GOOGLE_JWKS_URI`를 바꾸고, 이미지가 바뀌었으면 중단한다. `on`이 전환에 실패하면 값을 지운다.
 - JWKS 포트(8000)는 앱 VM(`web` 태그)에서 오는 요청만 받는다.
 - k6 결과는 Grafana Cloud로 직접 보낸다. URL의 값이 달라지는 k6 요청은 `name` 태그를 경로로 고정한다.

@@ -188,6 +188,16 @@ sync_caddy() {
     reload_caddy || echo "! Caddy를 설정 파일과 맞추지 못했습니다. 활성 색상이 실제 요청 경로와 다를 수 있습니다" >&2
 }
 
+# 배포가 끝나거나 중단될 때 EXIT에서 정리할 값이다. 함수의 지역 변수는 trap이 실행될 때 보이지 않을 수 있어 전역으로 둔다.
+DEPLOY_REGISTRY=""
+TEST_JWKS_PENDING=false
+
+# 전환하지 못한 배포가 저장한 테스트 JWKS는 다음 배포에 적용되지 않게 지운다.
+cleanup_deploy() {
+    [ "$TEST_JWKS_PENDING" != true ] || set_jwks ""
+    [ -z "$DEPLOY_REGISTRY" ] || registry_logout "$DEPLOY_REGISTRY"
+}
+
 require_upload_dir() { [ -n "$UPLOAD_DIR" ] || die "UPLOAD_DIR가 필요합니다"; }
 
 deploy() {
@@ -227,6 +237,17 @@ deploy() {
         die "DB 접속 값이 없습니다. 이 VM에서 처음 배포하거나 DB를 다시 만들었다면 로컬에서 infra/scripts/deploy.sh를 실행하세요"
     fi
 
+    # 인증 설정은 잠금을 잡고 이미지를 확인한 뒤에 바꾼다. 밖에서 바꾸면 중단한 요청의 값을 다른 배포가 적용한다.
+    trap cleanup_deploy EXIT
+    case "${JWKS_SWITCH:-}" in
+        "") ;;
+        google) set_jwks "" ;;
+        *)
+            TEST_JWKS_PENDING=true
+            set_jwks "$JWKS_SWITCH"
+            ;;
+    esac
+
     active="$(active_color)"
     idle=blue
     [ "$active" != blue ] || idle=green
@@ -243,7 +264,7 @@ deploy() {
 
     write_env "$project" "$blue_image" "$green_image" "$active_image"
 
-    trap 'registry_logout "'"$registry"'"' EXIT
+    DEPLOY_REGISTRY="$registry"
     registry_login "$registry"
     # 이미지를 받지 못하면 아무것도 바꾸지 않고 중단한다.
     compose pull "app-${idle}"
@@ -277,6 +298,9 @@ deploy() {
         die "새 버전(${idle})이 전환 직후 정상 상태를 잃었고 이전 버전(${active})으로도 되돌리지 못했습니다. 두 색상이 모두 실행 중이니 확인하세요"
     fi
 
+    # 여기부터는 새 색상이 요청을 받으므로 바꾼 인증 설정을 유지한다.
+    TEST_JWKS_PENDING=false
+
     if [ -n "$active" ]; then
         # 이전 색상은 진행 중인 요청을 마친 뒤 종료한다. 대기 시간은 compose.yaml의 stop_grace_period를 따른다.
         compose stop "app-${active}"
@@ -305,7 +329,7 @@ import_catalog() {
     rm -rf "$data"
 }
 
-# 구글 ID 토큰을 검증할 JWKS 주소를 settings.env에 쓰거나(인자가 있을 때) 지운다(인자가 없을 때). 적용은 다음 배포부터다.
+# 구글 ID 토큰을 검증할 JWKS 주소를 settings.env에 쓰거나(인자가 있을 때) 지운다(인자가 없을 때). 배포가 dev.env를 만들기 전에 호출한다.
 # 로컬 deploy.sh가 DB 접속 값을 다시 쓰면 이 값도 사라져 구글 주소로 돌아가므로, 잊은 채로 남아도 안전한 쪽이다.
 set_jwks() {
     local url="${1:-}"
@@ -347,8 +371,7 @@ main() {
     case "$command" in
         deploy) run_deploy "$@" ;;
         import) import_catalog ;;
-        set-jwks) set_jwks "$@" ;;
-        *) die "사용법: remote.sh deploy|import|set-jwks" ;;
+        *) die "사용법: remote.sh deploy|import" ;;
     esac
 }
 
