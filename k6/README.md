@@ -143,6 +143,26 @@ export PROJECT_ID=<프로젝트 ID>
 - Alloy를 거치는 경로(`prometheus.receive_http`)는 문서로 확인하지 못해 쓰지 않았다. k6 VM의 Alloy는 호스트 CPU, 메모리, swap, 부하만 보낸다.
 - k6 지표의 `name` 태그는 요청 경로로 고정한다. 기본값은 URL이라 `recommend.js`처럼 쿼리 문자열이 매번 다르면 요청마다 새 시리즈가 생긴다. 로컬에서 목 서버로 짧게 돌려 보니 고정 전 22,835종이던 `name`이 1종이 됐다. 무료 플랜의 활성 시리즈 한도는 1만 개다.
 
+## dev 기준선
+
+2026-12-08에 이미지 `da8988d`로 처음 측정했다. 앱 VM은 `e2-small`, DB는 `db-f1-micro`(`DB_POOL_SIZE` 8), k6 VM은 `e2-standard-2`다. 이전 측정값이 없으므로 성능 개선의 근거가 아니라 다음 측정의 비교 대상이다.
+
+| 스크립트 | 실행 | 처리량(req/s) | p95 | p99 | 오류율 |
+|---|---|---|---|---|---|
+| `recommend.js` | 1차 | 52.8 | 974ms | 2.2s | 0% |
+| `recommend.js` | 2차 | 83.9 | 519ms | 770ms | 0% |
+| `recommend.js` | 3차 | 65.2 | 749ms | 1.25s | 0% |
+| `gathering.js` 분담금 조회 | 1차 | 139.5(참여 포함) | 264ms | 437ms | 0% |
+| `gathering.js` 분담금 조회 | 2차 | 106.1(참여 포함) | 757ms | 1.23s | 0% |
+| `gathering-join-spike.js` | 1차 | 79.4 | 4.26s | 5.88s | 0% |
+
+- `gathering.js`의 참여 요청 p95는 1차 370ms, 2차 1.76s였다. 표본은 실행마다 10건이다.
+- 같은 스크립트도 실행마다 차이가 크다. 한 번의 결과로 개선 여부를 판단하지 않고 여러 번 실행해 비교한다. 차이의 원인은 확인하지 못했다.
+- `recommend.js`는 앱 VM CPU가 85~95%였고 DB 커넥션 8개가 모두 사용 중이었다. 같은 시간대의 Cloud SQL CPU는 약 10%였고 k6 VM CPU는 최대 11%였다. 앱 VM CPU를 병목으로 본다.
+- 스파이크는 요청 스레드 200개가 모두 사용 중이었고 커넥션 대기가 약 190건이었다. 앱 VM CPU는 50% 안팎으로 내려갔다. 상한이 찬 모임의 요청도 모임 행을 잠그고 참여자를 읽은 뒤 거절하므로, 요청이 한 줄로 처리되는 것을 원인으로 추정한다.
+- 스파이크에서 참여자는 정확히 20명이었고 5xx는 없었다. 참여 성공의 p95는 184ms였다. `dropped_iterations`는 2,930건이었다.
+- 배포 중 swap 입출력은 두 색상이 겹치는 동안과 Alloy를 다시 만들 때 잠깐 나타났고 계속되지 않았다. 부하 없이 측정했다.
+
 ## 지표 이상 판단 기준
 
 서버가 무너졌을 때 원인이 앱, DB, Redis, 부하 생성기 중 어디인지 같은 시간축에서 가른다. 아래 값은 현재 설정에서 계산한 기준이고, GCP에서 측정한 뒤 재조정한다.
@@ -150,7 +170,7 @@ export PROJECT_ID=<프로젝트 ID>
 | 지표 | 이상으로 보는 값 | 가리키는 곳 |
 |---|---|---|
 | k6 VM의 CPU | 80% 초과가 계속된다 | 부하 생성기가 한계다. 이 구간의 k6 응답 시간은 신뢰하지 않는다 |
-| k6 `dropped_iterations` | 0이 아니다 | k6 VU가 모자란다. 앱의 한계가 아니다 |
+| k6 `dropped_iterations` | 0이 아니다 | k6 VU가 모자란다. 응답이 느려 VU가 `maxVUs`까지 늘어난 것일 수 있으므로 응답 시간과 k6 VM의 CPU를 함께 본다 |
 | `hikaricp_connections_pending` | 0보다 큰 상태가 10초 이상 간다 | 커넥션 풀 고갈이다. `active`가 `max`(`DB_POOL_SIZE` 기본 8)에 붙어 있는지 함께 본다 |
 | `tomcat_threads_busy_threads` | `config_max_threads`(기본 200)의 90% 이상 | 요청 스레드 포화다 |
 | 앱 VM의 CPU | 80% 초과가 계속된다 | 앱 CPU가 한계다 |
@@ -163,4 +183,4 @@ export PROJECT_ID=<프로젝트 ID>
 
 서버 p99와 k6 p99의 차이로는 병목 위치를 판단하지 않는다. k6 분위수는 요청 이름, 상태, 시나리오별로 실행 시작부터 누적한 값이고, 서버 패널은 최근 1분의 전체 요청을 합산한 값이라 요청 집합과 관측 구간이 다르다. 지연이 회복된 뒤에도 k6의 p99는 높게 남을 수 있다.
 
-대시보드 JSON은 `infra/grafana/dashboard.json`에 있고 Grafana의 Import로 가져온다. Cloud SQL 패널의 지표 이름은 GCP에서 실제로 수신되는지 아직 확인하지 못했다.
+대시보드 JSON은 `infra/grafana/dashboard.json`에 있고 Grafana의 Import로 가져온다. Cloud SQL 패널의 지표 이름은 dev의 Alloy exporter가 내보내는 이름과 같다.
