@@ -32,13 +32,22 @@ prometheus.scrape "app" {
 // 기본 collector는 호스트당 1천 개가 넘는 시리즈를 만들어 무료 한도(활성 시리즈 1만 개)를 크게 쓴다.
 // 부하 생성기가 한계인지, 앱 VM이 swap하는지 보는 데 필요한 CPU, 메모리, swap, 부하만 남긴다.
 // 이 collector들이 읽는 /proc 파일은 컨테이너 안에서도 호스트 전체 값이라 호스트 경로를 마운트하지 않는다.
+// exporter의 target에는 job="integrations/..." 라벨이 이미 있어 scrape의 job_name이 적용되지 않는다. 대시보드가 쓰는 job은 relabel로 덮어쓴다.
 prometheus.exporter.unix "host" {
 	set_collectors = ["cpu", "meminfo", "vmstat", "loadavg"]
 }
 
+discovery.relabel "host" {
+	targets = prometheus.exporter.unix.host.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "host"
+	}
+}
+
 prometheus.scrape "host" {
-	targets         = prometheus.exporter.unix.host.targets
-	job_name        = "host"
+	targets         = discovery.relabel.host.output
 	scrape_interval = "15s"
 	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
 }
@@ -49,9 +58,17 @@ prometheus.exporter.redis "cache" {
 	redis_password = sys.env("REDIS_PASSWORD")
 }
 
+discovery.relabel "redis" {
+	targets = prometheus.exporter.redis.cache.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "redis"
+	}
+}
+
 prometheus.scrape "redis" {
-	targets         = prometheus.exporter.redis.cache.targets
-	job_name        = "redis"
+	targets         = discovery.relabel.redis.output
 	scrape_interval = "15s"
 	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
 }
@@ -68,9 +85,17 @@ prometheus.exporter.gcp "cloud_sql" {
 	]
 }
 
+discovery.relabel "cloud_sql" {
+	targets = prometheus.exporter.gcp.cloud_sql.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "cloud-sql"
+	}
+}
+
 prometheus.scrape "cloud_sql" {
-	targets         = prometheus.exporter.gcp.cloud_sql.targets
-	job_name        = "cloud-sql"
+	targets         = discovery.relabel.cloud_sql.output
 	scrape_interval = "60s"
 	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
 }

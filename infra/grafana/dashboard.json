@@ -28,7 +28,7 @@
       "id": 1,
       "type": "timeseries",
       "title": "k6 응답 시간(p95, p99)",
-      "description": "k6가 본 응답 시간이다. 단위는 ms다. 서버 p99와 함께 본다.",
+      "description": "k6가 본 응답 시간이다. k6는 시간 값을 초 단위로 보낸다. 서버 p99와 함께 본다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -41,7 +41,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ms",
+          "unit": "s",
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8
@@ -230,7 +230,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max(k6_http_req_failed_rate)",
+          "expr": "(sum(rate(k6_http_reqs_total{expected_response=\"false\"}[1m])) or vector(0)) / sum(rate(k6_http_reqs_total[1m]))",
           "legendFormat": "k6 실패율"
         },
         {
@@ -239,7 +239,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"symphonia\",status=~\"5..\"}[1m])) / sum(rate(http_server_requests_seconds_count{job=\"symphonia\"}[1m]))",
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"symphonia\",status=~\"5..\",uri!~\"/actuator.*\"}[1m])) / sum(rate(http_server_requests_seconds_count{job=\"symphonia\",uri!~\"/actuator.*\"}[1m]))",
           "legendFormat": "서버 5xx 비율"
         }
       ]
@@ -426,13 +426,30 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "bytes",
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -481,13 +498,30 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "bytes",
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -505,7 +539,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "rate(jvm_gc_pause_seconds_sum{job=\"symphonia\"}[1m])",
+          "expr": "sum by (color) (rate(jvm_gc_pause_seconds_sum{job=\"symphonia\"}[1m]))",
           "legendFormat": "GC pause 초/초 {{color}}"
         },
         {
@@ -542,7 +576,24 @@
             "fillOpacity": 8
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "ops"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
@@ -578,8 +629,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "rate(redis_rejected_connections_total{job=\"redis\"}[1m])",
-          "legendFormat": "rejected/s"
+          "expr": "rate(redis_errors_total{job=\"redis\",err=\"OOM\"}[1m])",
+          "legendFormat": "OOM 거절/s"
         }
       ]
     },

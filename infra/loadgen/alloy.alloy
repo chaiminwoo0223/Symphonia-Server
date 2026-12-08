@@ -21,9 +21,17 @@ prometheus.exporter.unix "host" {
 	set_collectors = ["cpu", "meminfo", "vmstat", "loadavg"]
 }
 
+discovery.relabel "host" {
+	targets = prometheus.exporter.unix.host.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "host"
+	}
+}
+
 prometheus.scrape "host" {
-	targets         = prometheus.exporter.unix.host.targets
-	job_name        = "host"
+	targets         = discovery.relabel.host.output
 	scrape_interval = "15s"
 	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
 }
