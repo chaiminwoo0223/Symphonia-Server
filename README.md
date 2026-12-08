@@ -24,7 +24,8 @@
 | **Security** | Spring Security / JWT (jjwt 0.13.0) / 카카오·구글 로그인 |
 | **External API** | NAVER API HUB 지역 검색 / Firebase Cloud Messaging |
 | **API Docs & Monitoring** | springdoc-openapi (Swagger UI) / Actuator, Micrometer Prometheus / Grafana Alloy, Grafana Cloud |
-| **Infra & Deploy** | GCP (Compute Engine, Cloud SQL, Artifact Registry) / Terraform / Docker Compose, Caddy / GitHub Actions (CI/CD) |
+| **Infra** | GCP (Compute Engine, Cloud SQL, Artifact Registry) / Terraform |
+| **Deploy** | Docker Compose, Caddy / GitHub Actions (CI/CD) |
 | **Testing & Lint** | JUnit 5 / Mockito / Testcontainers / K6 / Spotless (Google Java Format) |
 
 ---

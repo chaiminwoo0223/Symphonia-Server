@@ -55,7 +55,7 @@
 - Grafana Cloud 스택을 만들고 메트릭 쓰기 권한이 있는 API 토큰을 발급해 `GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`으로 등록한다. 주소와 사용자 ID는 스택의 Prometheus 연결 정보에 있다.
 - 이미 만든 환경에서 처음 켜려면 `up.sh`를 다시 실행해 secret을 만들고 값을 입력한 뒤 `deploy.sh`를 실행한다. 값이 없으면 `write_env`가 중단되므로 GitHub Actions 배포도 그 전에는 실패한다.
 - 유휴 색상은 내려가 있으므로 그 색상의 `up`이 0인 것은 정상이다.
-- 지표 수집이 실패해도 배포는 성공하고 경고만 남는다. `docker compose logs alloy`로 원인을 확인한다.
+- 지표 수집이 실패해도 배포는 성공하고 경고만 남는다. VM의 `/opt/mariajou`에서 `sudo docker compose --env-file dev.env logs alloy`로 원인을 확인한다.
 - `config.alloy`를 바꾸면 `docker run --rm -v "$PWD/deploy/dev/alloy:/cfg:ro" grafana/alloy:v1.22.0 validate /cfg/config.alloy`로 확인한다.
 
 ## 내리기
