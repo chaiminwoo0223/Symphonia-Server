@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Artifact Registry에 있는 이미지를 VM에 배포한다. 새 버전을 유휴 색상으로 띄워 헬스를 확인한 뒤 요청을 넘기므로 앱이 끊기지 않는다.
 # 사용법: release.sh <이미지 태그>
+#   REDEPLOY_ONLY=true를 지정하면 이 태그가 지금 실행 중인 이미지일 때만 배포한다(loadtest-auth.sh).
 #   DB_URL, DB_USERNAME, SERVER_CA_FILE을 지정하면 VM의 DB 접속 값을 바꾼다(로컬 deploy.sh). 지정하지 않으면 이전 배포의 값을 그대로 쓴다(GitHub Actions).
 source "$(dirname "$0")/common.sh"
 
@@ -25,4 +26,4 @@ fi
 
 trap cleanup_upload EXIT
 upload "${files[@]}"
-vm_ssh "sudo env UPLOAD_DIR='${REMOTE_UPLOAD_DIR}' bash '${REMOTE_UPLOAD_DIR}/remote.sh' deploy '${PROJECT_ID}' '${image}' ${settings[*]:-}"
+vm_ssh "sudo env UPLOAD_DIR='${REMOTE_UPLOAD_DIR}' REDEPLOY_ONLY='${REDEPLOY_ONLY:-false}' bash '${REMOTE_UPLOAD_DIR}/remote.sh' deploy '${PROJECT_ID}' '${image}' ${settings[*]:-}"

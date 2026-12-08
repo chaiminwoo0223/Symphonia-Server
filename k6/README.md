@@ -137,7 +137,7 @@ export PROJECT_ID=<프로젝트 ID>
 ./infra/scripts/loadgen.sh down
 ```
 
-- `loadtest-auth.sh off`를 하지 않으면 dev의 실제 구글 로그인이 실패한다. `loadgen.sh down`은 이 값이 남아 있으면 지우지 않고 멈춘다.
+- `loadtest-auth.sh off`를 하지 않으면 dev의 실제 구글 로그인이 실패한다. `loadgen.sh down`은 이 값이 남아 있거나 앱에 접속해 확인하지 못하면 지우지 않고 멈춘다. 앱 VM에 접속할 수 없는 상태라면 `down.sh`로 앱을 먼저 지운다.
 - `recommend.js`는 구글 ID 토큰이 필요 없으므로 `loadtest-auth.sh`를 건너뛴다. 대상 주소는 `BASE_URL` 환경변수로 바꾼다(기본값은 `https://mariajou.duckdns.org`).
 - 결과는 k6의 `experimental-prometheus-rw` 출력으로 Grafana Cloud에 바로 보낸다. `k6-run`이 `K6_PROMETHEUS_RW_SERVER_URL`, `K6_PROMETHEUS_RW_USERNAME`, `K6_PROMETHEUS_RW_PASSWORD`를 Secret Manager에서 읽어 넘기고, `K6_PROMETHEUS_RW_TREND_STATS`를 `p(95),p(99)`로 지정한다. 실행마다 `testid` 태그(스크립트 이름과 시각)가 붙는다.
 - Alloy를 거치는 경로(`prometheus.receive_http`)는 문서로 확인하지 못해 쓰지 않았다. k6 VM의 Alloy는 호스트 CPU, 메모리, swap, 부하만 보낸다.
@@ -151,7 +151,6 @@ export PROJECT_ID=<프로젝트 ID>
 |---|---|---|
 | k6 VM의 CPU | 80% 초과가 계속된다 | 부하 생성기가 한계다. 이 구간의 k6 응답 시간은 신뢰하지 않는다 |
 | k6 `dropped_iterations` | 0이 아니다 | k6 VU가 모자란다. 앱의 한계가 아니다 |
-| 서버 p99(`http_server_requests`)와 k6 p99 | k6가 서버보다 훨씬 높다 | 요청이 서버에 닿기 전에 막힌다. 부하 생성기나 네트워크, Caddy를 본다 |
 | `hikaricp_connections_pending` | 0보다 큰 상태가 10초 이상 간다 | 커넥션 풀 고갈이다. `active`가 `max`(`DB_POOL_SIZE` 기본 8)에 붙어 있는지 함께 본다 |
 | `tomcat_threads_busy_threads` | `config_max_threads`(기본 200)의 90% 이상 | 요청 스레드 포화다 |
 | 앱 VM의 CPU | 80% 초과가 계속된다 | 앱 CPU가 한계다 |
@@ -161,5 +160,7 @@ export PROJECT_ID=<프로젝트 ID>
 | `symphonia_catalog_cache_lookups_total{result="error"}` | 0보다 크다 | Redis를 읽지 못해 DB로 간다. `miss`는 24시간 만료 뒤 첫 요청에만 정상이다 |
 | Cloud SQL 연결 수 | 20 초과 | `db-f1-micro`의 상한은 25다. 앱 두 색상이 겹치는 배포 중에는 두 배로 계산한다 |
 | Cloud SQL CPU | 80% 초과가 계속된다 | DB가 병목이다 |
+
+서버 p99와 k6 p99의 차이로는 병목 위치를 판단하지 않는다. k6 분위수는 요청 이름, 상태, 시나리오별로 실행 시작부터 누적한 값이고, 서버 패널은 최근 1분의 전체 요청을 합산한 값이라 요청 집합과 관측 구간이 다르다. 지연이 회복된 뒤에도 k6의 p99는 높게 남을 수 있다.
 
 대시보드 JSON은 `infra/grafana/dashboard.json`에 있고 Grafana의 Import로 가져온다. Cloud SQL 패널의 지표 이름은 GCP에서 실제로 수신되는지 아직 확인하지 못했다.

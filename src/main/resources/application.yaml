@@ -42,9 +42,9 @@ management:
         include: health,prometheus
   metrics:
     distribution:
-      # 서버의 p95와 p99를 계산하려면 히스토그램 버킷이 필요하다. k6 임계값(300ms, 800ms, 1s)이 버킷 경계에 들어가게 잡는다.
+      # 서버의 p95와 p99를 계산하려면 히스토그램 버킷이 필요하다. k6 임계값(300ms, 800ms, 1s)이 버킷 경계에 들어가게 잡는다. 마지막 경계를 넘는 분위수는 그 경계값으로 보이므로 느린 응답을 가를 5s, 10s를 둔다.
       slo:
-        http.server.requests: 50ms,100ms,200ms,300ms,500ms,800ms,1s,2s
+        http.server.requests: 50ms,100ms,200ms,300ms,500ms,800ms,1s,2s,5s,10s
 
 access-token:
   secret: ${JWT_SECRET}

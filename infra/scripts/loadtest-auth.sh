@@ -9,6 +9,7 @@ JWKS_PORT=8000
 APP_DIR_ON_VM=/opt/mariajou
 
 # 지금 실행 중인 이미지의 태그다. 같은 이미지를 다시 배포해 환경변수만 바꾼다.
+# 태그를 읽은 뒤 다른 배포가 끝날 수 있으므로, 다시 배포할 때 REDEPLOY_ONLY로 VM의 배포 잠금 안에서 태그를 다시 확인한다.
 current_tag() {
     local line image
     line="$(vm_ssh "sudo grep '^APP_IMAGE=' '${APP_DIR_ON_VM}/dev.env'")" ||
@@ -33,13 +34,13 @@ case "${1:-}" in
         tag="$(current_tag)"
         set_jwks "$url"
         log "테스트 JWKS(${url})로 ${tag}를 다시 배포합니다"
-        "${INFRA}/scripts/release.sh" "$tag"
+        REDEPLOY_ONLY=true "${INFRA}/scripts/release.sh" "$tag"
         ;;
     off)
         tag="$(current_tag)"
         set_jwks ""
         log "구글 JWKS로 되돌려 ${tag}를 다시 배포합니다"
-        "${INFRA}/scripts/release.sh" "$tag"
+        REDEPLOY_ONLY=true "${INFRA}/scripts/release.sh" "$tag"
         ;;
     *) die "사용법: loadtest-auth.sh on|off" ;;
 esac
