@@ -23,7 +23,7 @@
 | **Database & Cache** | PostgreSQL 17 (Hibernate JPA, Flyway) / Redis 8.8 |
 | **Security** | Spring Security / JWT (jjwt 0.13.0) / 카카오·구글 로그인 |
 | **External API** | NAVER API HUB 지역 검색 / Firebase Cloud Messaging |
-| **API Docs & Monitoring** | springdoc-openapi (Swagger UI) / Actuator, Micrometer Prometheus |
+| **API Docs & Monitoring** | springdoc-openapi (Swagger UI) / Actuator, Micrometer Prometheus / Grafana Alloy, Grafana Cloud |
 | **Infra & Deploy** | GCP (Compute Engine, Cloud SQL, Artifact Registry) / Terraform / Docker Compose, Caddy / GitHub Actions (CI/CD) |
 | **Testing & Lint** | JUnit 5 / Mockito / Testcontainers / K6 / Spotless (Google Java Format) |
 
@@ -114,6 +114,7 @@ Testcontainers가 PostgreSQL과 Redis 컨테이너를 띄우므로 Docker가 실
 - [모임과 정산](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/모임과-정산): 정산 흐름, 분담금 상태, 동시성
 - [알림](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/알림): 알림 종류, 발송 실패 처리, 기기 토큰
 - [페어링 추천](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/페어링-추천): 점수 계산과 피드백 집계
-- [배포](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/배포): dev 블루그린 배포, 실패 대응, 되돌리기, 마이그레이션 호환
+- [배포](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/배포): 블루그린 배포, 실패 대응, 되돌리기, 마이그레이션 호환
+- [모니터링](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/모니터링): 지표 수집, 서비스 지표, 대시보드
 - [협업 규칙](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/협업-규칙): 브랜치, 커밋, 리뷰, CI/CD
 - [테스트와 성능](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/테스트와-성능): 테스트 전략과 성능 개선 기록
