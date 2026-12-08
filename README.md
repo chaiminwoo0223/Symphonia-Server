@@ -21,7 +21,7 @@
 |------|-----------|
 | **Application** | Java 25 / Spring Boot 4.0.10 / Gradle 9.5.1 |
 | **Database & Cache** | PostgreSQL 17 (Hibernate JPA, Flyway) / Redis 8.8 |
-| **Security** | Spring Security / JWT (jjwt 0.13.0) / 카카오·구글 로그인 |
+| **Security** | Spring Security / JWT (jjwt 0.13.0) / Kakao, Google 로그인 |
 | **External API** | NAVER API HUB 지역 검색 / Firebase Cloud Messaging |
 | **API Docs** | springdoc-openapi (Swagger UI) |
 | **Monitoring** | Actuator, Micrometer Prometheus / Grafana Alloy, Grafana Cloud |
@@ -40,8 +40,8 @@ Symphonia-Server/
 ├── src/main/java/com/symphonia/
 │   ├── member/        # 회원
 │   ├── auth/          # 로그인, 토큰 재발급, 로그아웃
-│   ├── catalog/       # 술, 안주와 맛·분류 값, 카탈로그 적재
-│   ├── pairing/       # 자리에 맞는 술·안주 조합 추천, 피드백
+│   ├── catalog/       # 술과 안주, 맛과 분류 값, 카탈로그 적재
+│   ├── pairing/       # 자리에 맞는 술과 안주 조합 추천, 피드백
 │   ├── gathering/     # 모임, 참여, 정산
 │   ├── place/         # 안주를 곁들일 맛집 검색
 │   ├── notification/  # 모임장 알림, 기기 토큰
