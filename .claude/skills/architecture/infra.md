@@ -17,9 +17,9 @@
 
 ## 배포
 
-- dev 앱은 GitHub Actions(`deploy-dev.yml`)가 블루그린으로 배포한다. `develop` push의 CI가 성공한 뒤에만 실행하고, `ci.yml`과 분리한다. fork의 CI와 `push`가 아닌 이벤트의 CI는 배포하지 않는다.
-- 배포는 `concurrency: deploy-dev`에 `cancel-in-progress: false`를 지정한다. 진행 중인 배포를 취소하지 않는다. 대기 중인 실행은 최신 하나만 남는다.
-- CI가 성공해도 그 커밋이 `develop`의 최신 커밋이 아니면 배포하지 않는다. 이전 커밋의 CI를 다시 실행해도 이전 버전이 배포되지 않는다.
+- dev 앱은 GitHub Actions(`deploy-dev.yml`)가 블루그린으로 배포한다. `ci.yml`의 `deploy` job이 `develop` push의 `check`가 성공한 뒤에만 `workflow_call`로 호출한다. `push`가 아닌 이벤트는 배포하지 않는다.
+- `concurrency`는 워크플로가 아니라 job에 둔다. 배포 job은 `deploy-dev` 그룹에 `cancel-in-progress: false`를 지정한다. 진행 중인 배포를 취소하지 않는다. 대기 중인 실행은 최신 하나만 남는다.
+- `check`가 성공해도 그 커밋이 `develop`의 최신 커밋이 아니면 배포하지 않는다. 이전 커밋의 CI를 다시 실행해도 이전 버전이 배포되지 않는다.
 - 앱 VM은 `app-blue`, `app-green`을 두고 요청은 활성 색상으로만 보낸다. 활성 색상은 `caddy/active-upstream.caddy`가 정한다. 배포는 유휴 색상을 띄워 `/actuator/health`가 통과한 뒤 Caddy를 reload해 전환한다. 헬스 확인이나 전환에 실패하면 이전 색상을 유지한다. Caddy가 다시 만들어진 뒤 reload가 실패하면 실행 중인 Caddy가 유휴 색상을 가리킬 수 있으므로, 파일을 되돌린 뒤 다시 reload해 확인하고 확인하지 못하면 유휴 색상을 내리지 않는다. 전환한 뒤에도 새 색상의 헬스를 30초 동안 다시 확인하고, 실패하면 이전 색상으로 되돌린 뒤 새 색상을 내린다. 이전 색상은 이 확인을 통과한 뒤에 종료한다.
 - 배포 단계의 실행은 `deploy/dev/remote.sh`가 맡는다. 로컬 `deploy.sh`와 Actions는 같은 `build-push.sh`와 `release.sh`를 쓴다. VM에 DB 접속 값을 전달하는 것은 로컬 `deploy.sh`뿐이고, Actions는 이전 값을 그대로 쓴다. VM에서는 `flock`으로 배포를 하나만 실행한다. 업로드는 잠금보다 먼저 실행되므로 실행마다 `/tmp/mariajou-upload-*` 디렉터리를 따로 만들고, 그 경로를 `UPLOAD_DIR`로 `remote.sh`에 넘기며 끝나면 지운다. `remote.sh`는 HUP과 PIPE를 무시해 SSH가 끊겨도 끝까지 실행하고, 출력을 `/var/log/mariajou-deploy.log`에 남긴다. 시작할 때 `active-upstream.caddy`를 기준으로 Caddy를 reload해 이전 배포가 남긴 어긋남을 맞추고, 새 Caddyfile은 전환 직전에 반영한다.
 - 새 환경의 첫 배포와 DB 접속 값 변경은 로컬 `deploy.sh`로 한다. `up.sh` 뒤에는 `sync-github.sh`로 GitHub `dev` environment의 변수를 맞춘다.

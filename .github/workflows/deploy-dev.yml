@@ -1,11 +1,8 @@
 name: Deploy Dev
 
 on:
-  # develop push의 CI가 성공한 뒤에만 배포한다. ci.yml의 cancel-in-progress가 진행 중인 배포를 취소하지 못하게 워크플로를 분리했다.
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [develop]
+  # ci.yml이 develop push의 check 성공 뒤에 호출한다.
+  workflow_call:
   # Artifact Registry에 있는 이전 이미지로 되돌린다.
   workflow_dispatch:
     inputs:
@@ -17,19 +14,12 @@ on:
 permissions:
   contents: read
 
-# 배포는 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다. 대기 중인 실행은 최신 하나만 남으므로, 대기 중인 되돌리기는 뒤따른 실행에 밀려 취소될 수 있다.
-concurrency:
-  group: deploy-dev
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    # fork의 pull_request가 끝난 CI는 배포하지 않는다. push 이벤트의 CI만 통과시킨다.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
+    # 배포는 하나씩 실행한다. 진행 중인 배포를 취소하면 VM이 두 색상이 섞인 상태로 남을 수 있다. 대기 중인 실행은 최신 하나만 남으므로, 대기 중인 되돌리기는 뒤따른 실행에 밀려 취소될 수 있다.
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # 프로젝트와 인증 변수는 environment의 변수다. infra/scripts/sync-github.sh가 맞춘다.
@@ -46,7 +36,7 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event_name == 'push' && github.sha || '' }}
         run: |
           if [ -n "$HEAD_SHA" ]; then
             latest="$(gh api "repos/${GITHUB_REPOSITORY}/commits/develop" --jq .sha)"
@@ -61,8 +51,6 @@ jobs:
       - uses: actions/checkout@v7
         if: steps.target.outputs.deploy == 'true'
         with:
-          # CI를 통과한 커밋을 배포한다. 그 사이에 develop에 커밋이 더 쌓여도 검증하지 않은 코드가 나가지 않는다.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - uses: google-github-actions/auth@v3

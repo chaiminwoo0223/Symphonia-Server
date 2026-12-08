@@ -35,7 +35,7 @@
 
 ## 배포
 
-`develop`에 머지하면 CI가 성공한 뒤 GitHub Actions(`deploy-dev.yml`)가 이미지를 빌드해 배포한다. 배포 단계는 로컬 `deploy.sh`와 같은 `build-push.sh`, `release.sh`, VM의 `remote.sh`를 쓴다.
+`develop`에 머지하면 GitHub Actions의 CI/CD 실행에서 `check`가 성공한 뒤 `deploy` job(`deploy-dev.yml`)이 이미지를 빌드해 배포한다. 배포 단계는 로컬 `deploy.sh`와 같은 `build-push.sh`, `release.sh`, VM의 `remote.sh`를 쓴다.
 
 - 블루그린이다. 유휴 색상(`app-blue` 또는 `app-green`)에 새 버전을 띄워 `/actuator/health`가 통과하면 Caddy를 reload해 요청을 넘기고, 이전 색상은 진행 중인 요청이 끝나기를 기다렸다가 종료한다. 헬스 확인에 실패하면 전환하지 않고 이전 버전이 계속 요청을 받는다. 전환한 뒤에도 새 색상을 30초 동안 확인하고, 실패하면 이전 색상으로 되돌린 뒤 새 색상을 내린다.
 - 환경을 새로 올렸거나 DB를 다시 만들었다면 첫 배포는 로컬 `deploy.sh`로 한다. DB 접속 값은 로컬 `deploy.sh`만 VM에 전달하고, Actions는 VM에 있는 값을 쓴다.
