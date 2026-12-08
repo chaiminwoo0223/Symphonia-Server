@@ -23,12 +23,13 @@ const HOST_MEMBER_ID = '1';
 export const options = {
     scenarios: {
         // 참여를 1분 동안 고르게 나눠, 분담금 조회가 모두 참여자가 늘어나는 동안 일어나게 한다.
+        // 0초부터 6초 간격으로 보내므로, 1분을 채우면 60초 시점에 하나를 더 보내 모임 상한을 넘는다.
         join: {
             executor: 'constant-arrival-rate',
             exec: 'join',
             rate: JOIN_COUNT,
             timeUnit: '1m',
-            duration: '1m',
+            duration: '57s',
             preAllocatedVUs: 5,
         },
         shares: {
