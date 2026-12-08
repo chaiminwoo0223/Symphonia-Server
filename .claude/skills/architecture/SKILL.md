@@ -114,7 +114,7 @@ infrastructure ──→  application  ──→  domain   (infrastructure는 do
 | [`gathering-management.md`](gathering-management.md) | 모임 열기의 중복 방지와 모임장의 모임 목록, 이름 수정, 삭제를 바꿀 때 |
 | [`place.md`](place.md) | 맛집 조회 API, 외부 검색, 안주의 맛집 검색어를 바꿀 때 |
 | [`notification.md`](notification.md) | 알림 발송과 기기 토큰을 바꿀 때 |
-| [`infra.md`](infra.md) | `infra/`, `deploy/`, `Dockerfile`, 배포 워크플로(`deploy-dev.yml`)를 바꿀 때 |
+| [`infra.md`](infra.md) | `infra/`, `deploy/`, `Dockerfile`, 배포 워크플로(`ci-cd.yml`)를 바꿀 때 |
 
 ## 메시지 큐
 

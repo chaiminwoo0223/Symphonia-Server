@@ -91,5 +91,5 @@
 ./gradlew importCatalog            # 음료, 안주 카탈로그 적재 (배포와 분리한 수동 실행)
 ```
 
-> `check-all.sh`는 테스트 컨벤션, 계층 규칙, 분량 예산 검사 뒤 `./gradlew clean build`를 실행한다. `clean`은 증분 캐시로 인한 "로컬 통과, CI 실패"를 막는다. CI(`.github/workflows/ci.yml`)도 같은 스크립트를 실행한다.
+> `check-all.sh`는 테스트 컨벤션, 계층 규칙, 분량 예산 검사 뒤 `./gradlew clean build`를 실행한다. `clean`은 증분 캐시로 인한 "로컬 통과, CI 실패"를 막는다. CI(`.github/workflows/ci-cd.yml`)도 같은 스크립트를 실행한다.
 > 포맷터는 Spotless + Google Java Format이고, `post-edit-format.sh` 훅이 Java 파일을 편집할 때마다 포맷을 적용한다(`code-style` 스킬).

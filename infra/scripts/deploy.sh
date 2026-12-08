@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 현재 커밋의 이미지를 빌드해 push하고 VM에 배포한다. 새 환경의 첫 배포와 DB 접속 값을 바꿀 때 로컬에서 실행한다.
-# 이후의 배포는 develop에 머지하면 GitHub Actions(deploy-dev.yml)가 같은 release.sh로 실행한다.
+# 이후의 배포는 develop에 머지하면 GitHub Actions(ci-cd.yml)가 같은 release.sh로 실행한다.
 source "$(dirname "$0")/common.sh"
 
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || die "커밋하지 않은 변경이 있습니다. 이미지 태그가 내용을 가리키도록 커밋한 뒤 실행하세요"
