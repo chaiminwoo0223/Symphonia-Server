@@ -198,6 +198,12 @@ deploy() {
     local has_settings=false
     [ "$#" -eq 0 ] || has_settings=true
 
+    # 같은 이미지를 다시 배포하는 요청이면, 태그를 읽은 뒤 끝난 다른 배포를 이전 버전으로 되돌리지 않도록 잠금 안에서 확인한다.
+    if [ "${REDEPLOY_ONLY:-false}" = true ] && [ "$(env_value APP_IMAGE)" != "$image" ]; then
+        rm -rf "$UPLOAD_DIR"
+        die "그 사이에 다른 이미지가 배포돼 다시 배포하지 않았습니다. 명령을 다시 실행하세요"
+    fi
+
     # 파일을 바꾸기 전에 이전 배포가 남긴 어긋남부터 맞춘다.
     sync_caddy
 

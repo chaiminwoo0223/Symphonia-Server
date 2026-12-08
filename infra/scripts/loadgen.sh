@@ -6,6 +6,31 @@
 #   down: k6 VM을 지운다. 앱이 테스트 JWKS를 쓰고 있으면 먼저 loadtest-auth.sh off를 실행해야 한다.
 source "$(dirname "$0")/common.sh"
 
+# 원격 셸이 인자를 다시 나누거나 해석하지 않도록 작은따옴표로 감싼다. bash 3.2의 printf %q는 한글을 바이트 단위로 이스케이프할 수 있어 쓰지 않는다.
+quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+# 앱이 테스트 JWKS를 쓰는지 출력한다(in-use, unused). off의 재배포가 실패하면 settings.env에서는 지워졌어도 실행 중인 앱은 테스트 JWKS(http)를 쓰므로 컨테이너도 확인한다.
+# 중간 조회가 실패하면 아무 판정도 출력하지 않고 실패한다.
+jwks_usage() {
+    vm_ssh 'set -e
+        if sudo test -f /opt/mariajou/settings.env; then
+            found=0
+            sudo grep -q "^GOOGLE_JWKS_URI=" /opt/mariajou/settings.env || found=$?
+            if [ "$found" -eq 0 ]; then echo in-use; exit 0; fi
+            [ "$found" -eq 1 ]
+        fi
+        if command -v docker > /dev/null; then
+            ids="$(sudo docker ps -q)"
+            if [ -n "$ids" ]; then
+                envs="$(sudo docker inspect --format "{{json .Config.Env}}" $ids)"
+                case "$envs" in *GOOGLE_JWKS_URI=http://*) echo in-use; exit 0 ;; esac
+            fi
+        fi
+        echo unused'
+}
+
 case "${1:-}" in
     up)
         tf_init loadgen
@@ -21,14 +46,20 @@ case "${1:-}" in
         gc compute scp --zone "$ZONE" --tunnel-through-iap --ssh-key-expire-after="$SSH_KEY_TTL" --recurse \
             "${ROOT}/k6/lib" "${ROOT}/k6/"*.js "${K6_VM}:${remote_dir}/"
         # 비밀값은 VM의 서비스 계정이 k6-run에서 직접 읽는다. 명령 인자에는 대상 주소와 스크립트 이름만 남는다.
-        k6_ssh "BASE_URL='${BASE_URL:-https://mariajou.duckdns.org}' k6-run '${remote_dir}/${script}' ${*:3}"
+        extra=""
+        for arg in "${@:3}"; do
+            extra="${extra} $(quote "$arg")"
+        done
+        k6_ssh "BASE_URL=$(quote "${BASE_URL:-https://mariajou.duckdns.org}") k6-run '${remote_dir}/${script}'${extra}"
         ;;
     down)
-        # 앱이 이미 없으면 접속에 실패하므로 확인하지 못한 채로 지운다.
-        # off의 재배포가 실패하면 settings.env에서는 지워졌어도 실행 중인 앱은 테스트 JWKS(http)를 쓰므로 컨테이너도 확인한다.
-        if vm_ssh "sudo grep -q '^GOOGLE_JWKS_URI=' /opt/mariajou/settings.env ||
-            sudo docker ps -q | xargs -r sudo docker inspect --format '{{json .Config.Env}}' | grep -q 'GOOGLE_JWKS_URI=http://'" > /dev/null 2>&1; then
-            die "앱이 아직 테스트 JWKS를 쓰고 있습니다. loadtest-auth.sh off를 먼저 실행하세요"
+        # 접속 실패를 "앱 없음"으로 보지 않도록, VM이 있는지는 접속과 따로 조회한다.
+        app_vm="$(gc compute instances list --filter="name=${APP_VM}" --format='value(name)')" ||
+            die "앱 VM이 있는지 조회하지 못해 k6 VM을 지우지 않습니다"
+        if [ -n "$app_vm" ]; then
+            usage="$(jwks_usage)" ||
+                die "앱이 테스트 JWKS를 쓰는지 확인하지 못해 k6 VM을 지우지 않습니다. 앱 VM에 접속할 수 없다면 down.sh로 앱을 먼저 지우세요"
+            [ "$usage" = unused ] || die "앱이 아직 테스트 JWKS를 쓰고 있습니다. loadtest-auth.sh off를 먼저 실행하세요"
         fi
         tf_init loadgen
         tf loadgen destroy

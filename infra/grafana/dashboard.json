@@ -28,7 +28,7 @@
       "id": 1,
       "type": "timeseries",
       "title": "k6 응답 시간(p95, p99)",
-      "description": "k6가 본 응답 시간이다. k6는 시간 값을 초 단위로 보낸다. 서버 p99와 함께 본다.",
+      "description": "k6가 본 응답 시간이다. k6는 시간 값을 초 단위로 보낸다. 분위수는 요청 이름, 상태, 시나리오별로 실행 시작부터 누적한 값이라, 최근 1분의 전체 요청을 합산하는 서버 패널과 값을 직접 비교하지 않는다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -65,8 +65,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (testid) (k6_http_req_duration_p95{name!=\"\"})",
-          "legendFormat": "p95 {{testid}}"
+          "expr": "k6_http_req_duration_p95{name!=\"\"}",
+          "legendFormat": "p95 {{method}} {{name}} {{status}} {{scenario}} {{testid}}"
         },
         {
           "refId": "B",
@@ -74,8 +74,8 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "max by (testid) (k6_http_req_duration_p99{name!=\"\"})",
-          "legendFormat": "p99 {{testid}}"
+          "expr": "k6_http_req_duration_p99{name!=\"\"}",
+          "legendFormat": "p99 {{method}} {{name}} {{status}} {{scenario}} {{testid}}"
         }
       ]
     },
@@ -83,7 +83,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "서버 응답 시간(p95, p99)",
-      "description": "서버가 본 응답 시간이다. 버킷 상한(2s)을 넘는 값은 2s로 보인다.",
+      "description": "서버가 본 응답 시간이다. 버킷 상한(10s)을 넘는 값은 10s로 보인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -239,7 +239,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"symphonia\",status=~\"5..\",uri!~\"/actuator.*\"}[1m])) / sum(rate(http_server_requests_seconds_count{job=\"symphonia\",uri!~\"/actuator.*\"}[1m]))",
+          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"symphonia\",status=~\"5..\",uri!~\"/actuator.*\"}[1m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{job=\"symphonia\",uri!~\"/actuator.*\"}[1m]))",
           "legendFormat": "서버 5xx 비율"
         }
       ]
