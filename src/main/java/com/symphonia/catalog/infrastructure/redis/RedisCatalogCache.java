@@ -63,14 +63,6 @@ public class RedisCatalogCache implements CatalogCache {
         }
     }
 
-    private void countLookup(Optional<CatalogResult> catalog) {
-        if (catalog.isPresent()) {
-            hitCounter.increment();
-            return;
-        }
-        missCounter.increment();
-    }
-
     private static Counter lookupCounter(MeterRegistry meterRegistry, String result) {
         return Counter.builder("symphonia.catalog.cache.lookups")
                 .description("카탈로그 캐시 조회 수")
@@ -81,5 +73,13 @@ public class RedisCatalogCache implements CatalogCache {
     // 값이 JSON null이면 null을 돌려주고, 이 경우 map이 빈 Optional로 만든다.
     private CatalogResult toCatalog(String json) {
         return jsonMapper.readValue(json, CatalogResult.class);
+    }
+
+    private void countLookup(Optional<CatalogResult> catalog) {
+        if (catalog.isPresent()) {
+            hitCounter.increment();
+            return;
+        }
+        missCounter.increment();
     }
 }
