@@ -30,7 +30,7 @@
 ./infra/scripts/sync-github.sh     # GitHub Actions 배포를 쓸 때. gh에 저장소 admin 계정으로 로그인해야 한다
 ```
 
-- `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 8개는 입력을 요청한다. 8개는 카카오 앱 ID, 구글 웹 클라이언트 ID, NAVER API HUB 키 2개, FCM 키, Grafana Cloud 연결 값 3개다. FCM 키는 값 대신 JSON 파일의 경로를 입력한다.
+- `up.sh`는 값이 없는 비밀값만 등록한다. 외부에서 발급받은 값 10개는 입력을 요청한다. 10개는 카카오 앱 ID, 구글 웹 클라이언트 ID, NAVER API HUB 키 2개, FCM 키, Grafana Cloud 연결 값 5개다. FCM 키는 값 대신 JSON 파일의 경로를 입력한다.
 - 반복해서 다시 만들며 검증할 때는 `ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory`를 붙여 `deploy.sh`를 실행한다. 같은 도메인의 인증서는 발급 횟수에 제한이 있다.
 
 ## 배포
@@ -48,14 +48,15 @@
 - 배포 중에는 두 버전이 같은 DB를 쓴다. 마이그레이션은 `architecture` 스킬의 `migration-compat.md`에 있는 호환 규칙을 따른다. 컬럼을 삭제한 배포 뒤에는 그 컬럼을 쓰는 버전으로 되돌릴 수 없고, 새 enum 값을 저장한 뒤에는 그 값을 읽지 못하는 버전으로 되돌릴 수 없다. 되돌리기는 이미지 태그만 확인하므로 되돌리기 전에 직접 확인한다. 앱이 둘 떠 있는 동안 DB 연결도 두 배이므로 `DB_POOL_SIZE`를 올릴 때는 두 배로 계산한다.
 - 두 색상이 겹치는 동안 JVM이 2개 실행된다. 배포 중 VM에서 swap 입출력이 계속되면 `machine_type`을 `e2-medium`으로 올린다.
 
-## 지표
+## 지표와 로그
 
-앱 VM의 `alloy` 컨테이너가 앱(두 색상), 호스트, Redis, Cloud SQL의 지표를 Grafana Cloud로 보낸다. 설정은 `deploy/dev/alloy/config.alloy`에 있다.
+앱 VM의 `alloy` 컨테이너가 앱(두 색상), 호스트, Redis, Cloud SQL의 지표와 앱 로그를 Grafana Cloud로 보낸다. 설정은 `deploy/dev/alloy/config.alloy`에 있다.
 
-- Grafana Cloud 스택을 만들고 메트릭 쓰기 권한이 있는 API 토큰을 발급해 `GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`으로 등록한다. 주소와 사용자 ID는 스택의 Prometheus 연결 정보에 있다.
+- Grafana Cloud 스택을 만들고 메트릭 쓰기(`metrics:write`)와 로그 쓰기(`logs:write`) 권한이 있는 API 토큰을 발급해 `GRAFANA_CLOUD_API_TOKEN`으로 등록한다. `GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`은 스택의 Prometheus 연결 정보에 있고, `GRAFANA_CLOUD_LOGS_URL`, `GRAFANA_CLOUD_LOGS_USERNAME`은 Loki 연결 정보에 있다. 로그 주소는 `/loki/api/v1/push`까지 적는다. 사용자 ID는 메트릭과 로그가 서로 다르다.
 - 이미 만든 환경에서 처음 켜려면 `up.sh`를 다시 실행해 secret을 만들고 값을 입력한 뒤 `deploy.sh`를 실행한다. 값이 없으면 `write_env`가 중단되므로 GitHub Actions 배포도 그 전에는 실패한다.
 - 유휴 색상은 내려가 있으므로 그 색상의 `up`이 0인 것은 정상이다.
-- 지표 수집이 실패해도 배포는 성공하고 경고만 남는다. VM의 `/opt/mariajou`에서 `sudo docker compose --env-file dev.env logs alloy`로 원인을 확인한다.
+- 앱은 색상마다 다른 볼륨의 `/app/logs/app.log`에 JSON 로그를 쓰고, `alloy`가 그 파일을 읽는다. 감사 로그의 클라이언트 IP는 가려서 보내므로 원본은 VM에서 확인한다. 표준 출력에만 남는 JVM 종료 메시지(OOM 등)는 `docker compose logs`로 확인한다.
+- 수집이 실패해도 배포는 성공하고 경고만 남는다. VM의 `/opt/mariajou`에서 `sudo docker compose --env-file dev.env logs alloy`로 원인을 확인한다.
 - `config.alloy`를 바꾸면 `docker run --rm -v "$PWD/deploy/dev/alloy:/cfg:ro" grafana/alloy:v1.22.0 validate /cfg/config.alloy`로 확인한다.
 
 ## 내리기

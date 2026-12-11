@@ -35,6 +35,14 @@ server:
     remoteip:
       internal-proxies: "${TRUSTED_PROXIES:192.168.0.0/16, 172.16.0.0/12, 169.254.0.0/16, fc00::/7, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, fe80::/10, ::1/128}"
 
+# 파일 로그는 logging.file.name을 지정한 환경(dev의 compose.yaml)에서만 남는다. 크기를 제한하지 않으면 VM 디스크를 채운다.
+logging:
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 3
+      total-size-cap: 30MB
+
 # 지표 수집과 헬스 확인은 앱 포트와 분리한 management 포트로만 받는다. 인증 없이 열리므로 이 포트는 외부에 열지 않는다.
 management:
   server:

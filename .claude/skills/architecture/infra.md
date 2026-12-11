@@ -35,8 +35,15 @@
 - 앱은 `app-blue:8081`과 `app-green:8081`을 컨테이너 네트워크 안에서 수집한다. 유휴 색상은 내려가 있어 `up`이 0이므로 이 값만으로 장애로 보지 않는다.
 - 호스트 지표는 `prometheus.exporter.unix`의 collector를 `cpu`, `meminfo`, `vmstat`, `loadavg`로 제한한다. 기본값은 호스트당 1천 개가 넘는 시리즈를 만들어 무료 한도(활성 시리즈 1만 개)를 쓴다. collector를 늘리면 활성 시리즈 수를 다시 확인한다.
 - 모든 지표에는 `environment` 라벨 하나만 붙인다. 요청 id, 회원 id, IP처럼 값이 늘어나는 항목은 라벨로 쓰지 않는다.
-- Grafana 연결 값(`GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`)은 `infra/secrets.txt`에 이름만 적고 값은 Secret Manager에 둔다.
+- Grafana 연결 값(`GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`, `GRAFANA_CLOUD_LOGS_URL`, `GRAFANA_CLOUD_LOGS_USERNAME`, `GRAFANA_CLOUD_API_TOKEN`)은 `infra/secrets.txt`에 이름만 적고 값은 Secret Manager에 둔다.
 - 앱 VM의 서비스 계정에는 `roles/monitoring.viewer`만 더해 Cloud SQL 지표를 읽는다. 지표 수집이 실패해도 배포를 막지 않고 경고만 남긴다.
+
+## 로그
+
+- 앱 로그는 색상마다 다른 볼륨의 `/app/logs/app.log`에 쓰고 Alloy가 읽는다. Docker 소켓과 호스트의 로그 디렉터리는 마운트하지 않는다.
+- 로그 라벨은 `environment`, `job`, `color`만 붙인다.
+- 감사 로그의 클라이언트 IP는 Alloy가 가려서 보낸다. 감사 로그 형식을 바꾸면 `config.alloy`의 `stage.replace`를 함께 확인한다.
+- dev와 prod는 ECS 형식의 JSON 로그를, local은 텍스트 로그를 남긴다.
 
 ## 부하 테스트 연동
 
