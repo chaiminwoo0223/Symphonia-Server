@@ -22,7 +22,7 @@
     "to": "now"
   },
   "refresh": "10s",
-  "description": "서버 지표와 k6 결과를 같은 시간축에서 비교한다. 이상 판단 기준은 k6/README.md에 있다. Grafana Import로 가져온다. 쿼리는 Grafana Cloud에서 아직 확인하지 못했다.",
+  "description": "서버 지표와 k6 결과를 같은 시간축에서 비교한다. 이상 판단 기준은 k6/README.md에 있다. Grafana Import로 가져온다.",
   "panels": [
     {
       "id": 1,
@@ -684,7 +684,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "Cloud SQL CPU와 연결 수",
-      "description": "지표 이름은 GCP에서 실제로 수신되는지 아직 확인하지 못했다. 60초 간격이고 최대 165초 늦게 보인다.",
+      "description": "60초 간격이고 최대 165초 늦게 보인다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
