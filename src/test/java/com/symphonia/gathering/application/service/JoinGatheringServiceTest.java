@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 
 import com.symphonia.UnitTest;
 import com.symphonia.auth.application.dto.result.OAuthMemberResult;
@@ -11,8 +12,11 @@ import com.symphonia.auth.application.usecase.VerifySocialTokenUseCase;
 import com.symphonia.auth.domain.exception.InvalidSocialTokenException;
 import com.symphonia.gathering.application.dto.command.AddParticipantCommand;
 import com.symphonia.gathering.application.dto.command.JoinGatheringCommand;
+import com.symphonia.gathering.application.dto.query.VerifyGatheringJoinableQuery;
 import com.symphonia.gathering.application.dto.result.ParticipantResult;
 import com.symphonia.gathering.application.usecase.AddParticipantUseCase;
+import com.symphonia.gathering.application.usecase.VerifyGatheringJoinableUseCase;
+import com.symphonia.gathering.domain.exception.GatheringJoinClosedException;
 import com.symphonia.gathering.domain.policy.GatheringPolicy;
 import com.symphonia.gathering.fixture.ParticipantFixture;
 import com.symphonia.member.domain.entity.SocialProvider;
@@ -35,6 +39,7 @@ class JoinGatheringServiceTest extends UnitTest {
     @InjectMocks private JoinGatheringService joinGatheringService;
 
     @Mock private VerifySocialTokenUseCase verifySocialTokenUseCase;
+    @Mock private VerifyGatheringJoinableUseCase verifyGatheringJoinableUseCase;
     @Mock private AddParticipantUseCase addParticipantUseCase;
 
     @Nested
@@ -46,17 +51,10 @@ class JoinGatheringServiceTest extends UnitTest {
         class WhenGoogleIdTokenValid {
 
             @Test
-            @DisplayName("구글로 검증한 sub를 담아 참여를 맡기고 그 결과를 반환한다")
+            @DisplayName("구글로 검증한 sub로 사전 검증한 뒤 참여를 맡기고 그 결과를 반환한다")
             void shouldJoinWithVerifiedSubject() {
                 // given
-                given(verifySocialTokenUseCase.verify("google", GOOGLE_ID_TOKEN))
-                        .willReturn(
-                                new OAuthMemberResult(
-                                        GOOGLE_SUBJECT,
-                                        "김철수",
-                                        "kim@example.com",
-                                        "https://example.com/kim.png",
-                                        SocialProvider.GOOGLE));
+                givenVerifiedGoogleIdToken();
                 ParticipantResult expected =
                         ParticipantResult.of(
                                 ParticipantFixture.KIM.createWithId(PARTICIPANT_ID), LINK_TOKEN);
@@ -67,6 +65,29 @@ class JoinGatheringServiceTest extends UnitTest {
 
                 // then
                 assertThat(result).isEqualTo(expected);
+                then(verifyGatheringJoinableUseCase)
+                        .should()
+                        .verify(verifyGatheringJoinableQuery());
+            }
+        }
+
+        @Nested
+        @DisplayName("사전 검증에서 참여할 수 없다고 판정된 경우")
+        class WhenNotJoinable {
+
+            @Test
+            @DisplayName("예외를 던지고 참여를 맡기지 않는다")
+            void shouldThrowGatheringJoinClosedException() {
+                // given
+                givenVerifiedGoogleIdToken();
+                willThrow(new GatheringJoinClosedException())
+                        .given(verifyGatheringJoinableUseCase)
+                        .verify(verifyGatheringJoinableQuery());
+
+                // when & then
+                assertThatThrownBy(() -> joinGatheringService.join(command()))
+                        .isInstanceOf(GatheringJoinClosedException.class);
+                then(addParticipantUseCase).shouldHaveNoInteractions();
             }
         }
 
@@ -75,7 +96,7 @@ class JoinGatheringServiceTest extends UnitTest {
         class WhenGoogleIdTokenInvalid {
 
             @Test
-            @DisplayName("예외를 던지고 참여를 맡기지 않는다")
+            @DisplayName("예외를 던지고 사전 검증도 참여도 맡기지 않는다")
             void shouldThrowInvalidSocialTokenException() {
                 // given
                 given(verifySocialTokenUseCase.verify("google", GOOGLE_ID_TOKEN))
@@ -84,6 +105,7 @@ class JoinGatheringServiceTest extends UnitTest {
                 // when & then
                 assertThatThrownBy(() -> joinGatheringService.join(command()))
                         .isInstanceOf(InvalidSocialTokenException.class);
+                then(verifyGatheringJoinableUseCase).shouldHaveNoInteractions();
                 then(addParticipantUseCase).shouldHaveNoInteractions();
             }
         }
@@ -98,6 +120,15 @@ class JoinGatheringServiceTest extends UnitTest {
                     GatheringPolicy.CONSENT_VERSION);
         }
 
+        private VerifyGatheringJoinableQuery verifyGatheringJoinableQuery() {
+            return new VerifyGatheringJoinableQuery(
+                    JOIN_TOKEN,
+                    GOOGLE_SUBJECT,
+                    HYPHENATED_PHONE_NUMBER,
+                    true,
+                    GatheringPolicy.CONSENT_VERSION);
+        }
+
         private AddParticipantCommand addParticipantCommand() {
             return new AddParticipantCommand(
                     JOIN_TOKEN,
@@ -106,6 +137,17 @@ class JoinGatheringServiceTest extends UnitTest {
                     HYPHENATED_PHONE_NUMBER,
                     true,
                     GatheringPolicy.CONSENT_VERSION);
+        }
+
+        private void givenVerifiedGoogleIdToken() {
+            given(verifySocialTokenUseCase.verify("google", GOOGLE_ID_TOKEN))
+                    .willReturn(
+                            new OAuthMemberResult(
+                                    GOOGLE_SUBJECT,
+                                    "김철수",
+                                    "kim@example.com",
+                                    "https://example.com/kim.png",
+                                    SocialProvider.GOOGLE));
         }
     }
 }

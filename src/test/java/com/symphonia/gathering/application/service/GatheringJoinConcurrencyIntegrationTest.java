@@ -8,8 +8,10 @@ import static org.mockito.BDDMockito.given;
 import com.symphonia.IntegrationTest;
 import com.symphonia.auth.domain.client.SocialClient;
 import com.symphonia.auth.domain.identity.SocialIdentity;
+import com.symphonia.gathering.application.dto.command.AddParticipantCommand;
 import com.symphonia.gathering.application.dto.command.JoinGatheringAsHostCommand;
 import com.symphonia.gathering.application.dto.command.JoinGatheringCommand;
+import com.symphonia.gathering.application.usecase.AddParticipantUseCase;
 import com.symphonia.gathering.application.usecase.JoinGatheringAsHostUseCase;
 import com.symphonia.gathering.application.usecase.JoinGatheringUseCase;
 import com.symphonia.gathering.domain.entity.Gathering;
@@ -45,6 +47,7 @@ class GatheringJoinConcurrencyIntegrationTest extends IntegrationTest {
     private static final int CONCURRENT_JOINS = 6;
 
     @Autowired private JoinGatheringUseCase joinGatheringUseCase;
+    @Autowired private AddParticipantUseCase addParticipantUseCase;
     @Autowired private JoinGatheringAsHostUseCase joinGatheringAsHostUseCase;
     @Autowired private GatheringRepository gatheringRepository;
     @Autowired private GatheringHelper gatheringHelper;
@@ -123,11 +126,14 @@ class GatheringJoinConcurrencyIntegrationTest extends IntegrationTest {
         void shouldAdmitOnlyOneWhenOneSeatLeft() {
             // given
             String joinToken = saveGatheringWithSeats(1);
+            // QR 참여는 잠금 전 검증만큼 늦어져 모임장의 참여와 겹치지 않으므로, 모임 행을 잠그는 UseCase를 바로 부른다.
+            AddParticipantCommand addParticipantCommand =
+                    joinCommand(joinToken, 0).toAddParticipantCommand("google-subject");
 
             // when
             List<Throwable> failures =
                     runConcurrently(
-                            () -> joinGatheringUseCase.join(joinCommand(joinToken, 0)),
+                            () -> addParticipantUseCase.add(addParticipantCommand),
                             () -> joinGatheringAsHostUseCase.joinAsHost(hostCommand(1)));
 
             // then
