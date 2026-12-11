@@ -10,13 +10,23 @@ import com.symphonia.catalog.application.dto.query.CatalogReferencesQuery;
 import com.symphonia.catalog.application.dto.result.CatalogReferencesResult;
 import com.symphonia.catalog.application.usecase.GetCatalogReferencesUseCase;
 import com.symphonia.pairing.application.dto.query.GetMemberPairingFeedbacksQuery;
+import com.symphonia.pairing.application.dto.query.GetRecommendationFeedbackQuery;
 import com.symphonia.pairing.application.dto.result.MemberPairingFeedbackResult;
 import com.symphonia.pairing.application.dto.result.MemberPairingFeedbacksResult;
+import com.symphonia.pairing.application.dto.result.RecommendationFeedbackResult;
 import com.symphonia.pairing.domain.entity.PairingFeedback;
 import com.symphonia.pairing.domain.repository.PairingFeedbackRepository;
+import com.symphonia.pairing.domain.repository.PairingRatingSummaryRepository;
+import com.symphonia.pairing.domain.vo.CombinationId;
+import com.symphonia.pairing.domain.vo.MoodType;
+import com.symphonia.pairing.domain.vo.PairingRatingSummary;
+import com.symphonia.pairing.domain.vo.PairingSituation;
+import com.symphonia.pairing.domain.vo.RelationshipType;
 import com.symphonia.pairing.fixture.PairingFeedbackFixture;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,6 +42,7 @@ class PairingFeedbackQueryServiceTest extends UnitTest {
     @InjectMocks private PairingFeedbackQueryService pairingFeedbackQueryService;
 
     @Mock private PairingFeedbackRepository pairingFeedbackRepository;
+    @Mock private PairingRatingSummaryRepository pairingRatingSummaryRepository;
     @Mock private GetCatalogReferencesUseCase getCatalogReferencesUseCase;
 
     @Nested
@@ -150,6 +161,57 @@ class PairingFeedbackQueryServiceTest extends UnitTest {
                         .should()
                         .getAllReferences(List.of(CatalogReferencesQuery.of(3L, 3L)));
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("getRecommendationFeedback 메서드는")
+    class GetRecommendationFeedback {
+
+        private final PairingRatingSummary ratingSummary = PairingRatingSummary.of(1L, 2L, 4, 1);
+
+        @BeforeEach
+        void setUp() {
+            given(
+                            pairingRatingSummaryRepository.findAllWithSampleAtLeast(
+                                    PairingRatingSummary.MINIMUM_SAMPLE,
+                                    PairingSituation.of(RelationshipType.LOVER, MoodType.ROMANTIC)))
+                    .willReturn(List.of(ratingSummary));
+        }
+
+        @Test
+        @DisplayName("회원이면 요청한 상황의 평점 집계와 그 회원이 싫어요를 준 조합을 반환한다")
+        void shouldReturnRatingSummariesAndDislikedCombinationsWhenMember() {
+            // given
+            CombinationId disliked = new CombinationId(3L, 4L);
+            given(pairingFeedbackRepository.findDislikedCombinationsByMemberId(MEMBER_ID))
+                    .willReturn(Set.of(disliked));
+
+            // when
+            RecommendationFeedbackResult result =
+                    pairingFeedbackQueryService.getRecommendationFeedback(query(MEMBER_ID));
+
+            // then
+            assertThat(result.ratingSummaries()).containsExactly(ratingSummary);
+            assertThat(result.dislikedCombinations()).containsExactly(disliked);
+        }
+
+        @Test
+        @DisplayName("비로그인이면 싫어요 조합을 조회하지 않고 평점 집계만 반환한다")
+        void shouldNotQueryDislikedCombinationsWhenMemberIdMissing() {
+            // when
+            RecommendationFeedbackResult result =
+                    pairingFeedbackQueryService.getRecommendationFeedback(query(null));
+
+            // then
+            then(pairingFeedbackRepository).shouldHaveNoInteractions();
+            assertThat(result.ratingSummaries()).containsExactly(ratingSummary);
+            assertThat(result.dislikedCombinations()).isEmpty();
+        }
+
+        private GetRecommendationFeedbackQuery query(Long memberId) {
+            return new GetRecommendationFeedbackQuery(
+                    RelationshipType.LOVER, MoodType.ROMANTIC, memberId);
         }
     }
 

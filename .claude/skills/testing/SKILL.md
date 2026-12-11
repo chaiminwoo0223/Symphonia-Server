@@ -22,8 +22,8 @@ JUnit 5, Mockito, Testcontainers를 쓴다.
 | `application` (Service) | 비즈니스 로직 수행 여부 | `UnitTest` (`MockitoExtension`) |
 | `presentation` (Controller) | 요청/응답, 인증/인가, 예외 매핑 | `IntegrationTest` (`@SpringBootTest` + `@AutoConfigureMockMvc`) |
 
-- `domain` 계층 테스트는 만들지 않는다. 도메인 로직은 그 로직을 쓰는 `*Service` 테스트로 검증한다(예: `Pairing.recommend`는 `PairingQueryServiceTest`). 일시적으로 도메인 테스트가 필요하면 커밋하지 않고 작업이 끝나면 삭제한다.
-- `PairingQueryServiceTest`는 `GetCatalogUseCase`를 mock하지 않고, mock Repository를 넣은 실제 `CatalogQueryService`로 `@BeforeEach`에서 SUT를 조립한다. `CatalogQueryService` 자체는 `CatalogQueryServiceTest`가 검증한다.
+- `domain` 계층 테스트는 만들지 않는다. 도메인 로직은 그 로직을 쓰는 `*Service` 테스트로 검증한다(예: `Pairing.recommend`는 `RecommendPairingServiceTest`). 일시적으로 도메인 테스트가 필요하면 커밋하지 않고 작업이 끝나면 삭제한다.
+- `RecommendPairingServiceTest`는 `GetCatalogUseCase`와 `GetRecommendationFeedbackUseCase`를 mock하지 않고, mock Repository를 넣은 실제 `CatalogQueryService`와 `PairingFeedbackQueryService`로 `@BeforeEach`에서 SUT를 조립한다. `CatalogQueryService` 자체는 `CatalogQueryServiceTest`가 검증한다.
 
 ## 테스트 컨테이너
 
@@ -129,7 +129,7 @@ class LoginServiceTest extends UnitTest {
 
 ## 페어링 골든 세트
 
-점수 규칙을 바꿀 때 대표 조합의 순위가 상식에서 벗어나는지 잡는 회귀 테스트다. `PairingQueryServiceTest`의 `Recommend` 안에 둔다.
+점수 규칙을 바꿀 때 대표 조합의 순위가 상식에서 벗어나는지 잡는 회귀 테스트다. `RecommendPairingServiceTest`의 `Recommend` 안에 둔다.
 
 - 조합: 널리 알려진 음료와 안주 조합만 고르고, 조합 하나가 점수 규칙 하나의 효과를 대표한다. 와인은 X-Wines Harmonize처럼 데이터에 근거가 있는 조합만 기대값으로 둔다.
 - 값: 실제 적재 규칙으로 계산한 카탈로그 값을 쓴다. 시드 값과 다른 안주는 `AnjuFixture`의 `CATALOG_` 상수로 둔다.

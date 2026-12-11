@@ -12,4 +12,8 @@ public record RecommendPairingQuery(
         Set<AttendeeConstraint> attendeeConstraints,
         Set<AllergyType> attendeeAllergies,
         // 로그인하지 않은 요청이면 null이다.
-        Long memberId) {}
+        Long memberId) {
+    public GetRecommendationFeedbackQuery toGetRecommendationFeedbackQuery() {
+        return new GetRecommendationFeedbackQuery(relationshipType, moodType, memberId);
+    }
+}
