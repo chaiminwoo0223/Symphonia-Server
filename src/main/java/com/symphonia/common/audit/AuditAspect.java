@@ -1,5 +1,6 @@
 package com.symphonia.common.audit;
 
+import com.symphonia.common.exception.BusinessException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -28,7 +29,7 @@ public class AuditAspect {
         } catch (Throwable throwable) {
             String actorId = resolveActorIdFromContext();
 
-            auditLogRecorder.record(audited.action(), false, ip, actorId, throwable.getMessage());
+            auditLogRecorder.record(audited.action(), false, ip, actorId, resolveDetail(throwable));
 
             throw throwable;
         }
@@ -51,6 +52,13 @@ public class AuditAspect {
         return result instanceof HasActorId hasActorId
                 ? Optional.ofNullable(hasActorId.actorId())
                 : Optional.empty();
+    }
+
+    // 감사 로그는 외부 로그 저장소로 간다. 고정 문구인 BusinessException의 메시지만 남기고, 다른 예외의 메시지에는 입력값이 섞일 수 있어 종류만 남긴다.
+    private String resolveDetail(Throwable throwable) {
+        return throwable instanceof BusinessException
+                ? throwable.getMessage()
+                : throwable.getClass().getSimpleName();
     }
 
     private String resolveActorIdFromContext() {

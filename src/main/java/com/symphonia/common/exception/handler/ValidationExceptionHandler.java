@@ -72,7 +72,9 @@ public class ValidationExceptionHandler extends ResponseEntityExceptionHandler {
             @Nullable HttpHeaders headers,
             @Nullable HttpStatusCode statusCode,
             @Nullable WebRequest request) {
-        log.warn("[HttpMessageNotReadableException] message={}", ex.getMessage());
+        log.warn(
+                "[HttpMessageNotReadableException] cause={}",
+                ex.getMostSpecificCause().getClass().getSimpleName());
 
         return buildErrorResponse(CommonErrorCode.INVALID_JSON_FORMAT);
     }
@@ -123,7 +125,7 @@ public class ValidationExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Object> handleMethodArgumentTypeMismatchException(
             MethodArgumentTypeMismatchException ex) {
-        log.warn("[MethodArgumentTypeMismatchException] message={}", ex.getMessage());
+        log.warn("[MethodArgumentTypeMismatchException] paramName={}", ex.getName());
 
         return buildErrorResponse(CommonErrorCode.METHOD_ARGUMENT_TYPE_MISMATCH);
     }
@@ -141,7 +143,11 @@ public class ValidationExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolationException(
             ConstraintViolationException ex) {
-        log.warn("[ConstraintViolationException] message={}", ex.getMessage());
+        log.warn(
+                "[ConstraintViolationException] paths={}",
+                ex.getConstraintViolations().stream()
+                        .map(violation -> violation.getPropertyPath().toString())
+                        .toList());
 
         List<ValidationErrorResponse> violations =
                 ex.getConstraintViolations().stream().map(this::toValidationErrorResponse).toList();

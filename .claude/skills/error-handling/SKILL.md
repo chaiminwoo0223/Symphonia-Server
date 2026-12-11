@@ -138,6 +138,7 @@ public enum MemberErrorCode implements ErrorCode {
 - 4xx는 `warn`, 5xx는 `error`(스택트레이스 포함)로 로깅한다. `ValidationExceptionHandler.handleExceptionInternal`(그 외 프레임워크 예외의 폴백 경로)도 이 원칙에 맞춰 5xx는 `log.error(..., ex)`로 스택트레이스를 남기고, 4xx는 예외 클래스명과 상태만 `warn`으로 남긴다.
   - 단, **`BusinessException`(서브클래스 포함)은 이 규칙의 예외**다. `GlobalExceptionHandler.handleBusinessException`은 상태와 무관하게 무조건 `warn`(스택트레이스 없음)으로 로깅한다 — `InternalServerException`을 상속한 500 도메인 예외(`GatheringEncryptionFailedException` 등)도 마찬가지다. `BusinessException` 계열은 "코드가 의도를 갖고 명명한 실패"라 스택트레이스보다 어떤 도메인 실패인지가 중요하다는 전제이므로, 진짜 디버깅이 필요한, 도메인 코드로 명명할 의미가 없는 예상 못 한 500(버그, 알 수 없는 장애 등)은 `BusinessException` 계열로 감싸지 말고 그냥 던져서 catch-all의 `error` 로깅 경로를 타게 한다.
 - `MethodArgumentNotValidException` 로그에는 예외 메시지 대신 실패한 필드 이름만 남긴다. 예외 메시지에 거부된 입력값(개인정보)이 들어 있다.
+- 로그와 감사 로그 `detail`에는 입력값이 섞일 수 있는 예외 메시지를 남기지 않는다. `BusinessException`의 고정 문구는 남길 수 있다.
 
 ## 원칙
 
