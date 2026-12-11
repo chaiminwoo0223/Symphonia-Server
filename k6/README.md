@@ -101,9 +101,22 @@ k6 run -e BASE_URL=https://dev.symphonia.example.com -e JWT_SECRET="$JWT_SECRET"
 | `participants_at_limit` | `rate == 1` | 요청이 남은 자리보다 훨씬 많으므로 정확히 20명이다 |
 | `rejected_for_other_reason` | `rate == 0` | 400이 상한 초과가 아닌 다른 이유로 거절된 요청이 없다 |
 
+## 스트레스 (`recommend-stress.js`, `gathering-join-stress.js`)
+
+초당 도착하는 요청 수를 단계마다 올려, 목표를 지키는 한계를 찾는다(이슈 #257). 단계마다 시나리오가 따로라 요약에 `scenario:rate_<초당 요청 수>`별 값이 남는다. 모든 임계값을 통과한 마지막 단계를 한계로 기록한다. prod와 같은 사양의 dev에서만 실행한다.
+
+| 스크립트 | 대상 | 단계(req/s) | 단계별 임계값 |
+|---|---|---|---|
+| `recommend-stress.js` | 추천. 요청 구성은 `recommend.js`와 같다 | 25, 50, 75, 100, 125, 150 | `p(95) < 300ms`, `p(99) < 800ms`, 오류율 1% 미만, 누락 0건 |
+| `gathering-join-stress.js` | 참여에 성공하는 요청. 요청 구성은 `gathering.js`와 같다 | 10, 20, 40, 60, 80, 100 | `p(95) < 1000ms`, 오류율 1% 미만, 누락 0건 |
+
+- 한 단계는 60초이고 단계 사이에 10초를 쉰다. `-e STEPS=25,50`과 `-e STEP_SECONDS=30`으로 바꾼다.
+- 오류율이 10%를 넘으면 남은 단계를 실행하지 않고 멈춘다.
+- `gathering-join-stress.js`의 setup은 단계에 필요한 모임을 미리 연다(기본값에서 936개). 단계 안의 요청은 그 단계의 모임에 돌아가며 보내므로, 단계마다 참여자 수 분포가 같다. 기본값을 끝까지 돌리면 참여자 약 1만 8600명이 남는다.
+
 ## 구글 ID 토큰
 
-`gathering.js`와 `gathering-join-spike.js`의 참여 요청은 구글 ID 토큰(`googleIdToken`)이 필요하고, 참여자마다 다른 계정이어야 한다. 진짜 구글 로그인으로는 계정 수십 개의 토큰을 반복해서 만들 수 없어서, 임시 키로 서명한 토큰을 쓰고 앱은 같은 키의 공개 키(JWKS)로 검증한다.
+`gathering.js`, `gathering-join-spike.js`, `gathering-join-stress.js`의 참여 요청은 구글 ID 토큰(`googleIdToken`)이 필요하고, 참여자마다 다른 계정이어야 한다. 진짜 구글 로그인으로는 계정 수십 개의 토큰을 반복해서 만들 수 없어서, 임시 키로 서명한 토큰을 쓰고 앱은 같은 키의 공개 키(JWKS)로 검증한다.
 
 - 앱의 검증 코드는 그대로다. 서명, `iss`, `aud`, `exp`를 운영과 같은 코드가 검사한다. 바뀌는 것은 공개 키를 읽는 주소(`GOOGLE_JWKS_URI`) 하나뿐이다. 운영 코드에 검증을 건너뛰는 경로는 없다.
 - `k6/test-jwks.sh`가 임시 RSA 키(`private.pem`)와 JWKS(`public/jwks.json`)를 만든다. `k6/lib/google-id-token.js`가 `private.pem`으로 RS256 서명한 토큰을 만들고, `name`과 `email` 클레임도 담는다. 앱이 둘이 비어 있으면 거절하기 때문이다.
