@@ -1,0 +1,56 @@
+package com.symphonia.gathering.application.service;
+
+import com.symphonia.common.annotation.QueryService;
+import com.symphonia.gathering.application.dto.query.VerifyGatheringJoinableQuery;
+import com.symphonia.gathering.application.usecase.VerifyGatheringJoinableUseCase;
+import com.symphonia.gathering.domain.entity.Gathering;
+import com.symphonia.gathering.domain.exception.GatheringNotFoundException;
+import com.symphonia.gathering.domain.exception.JoinTokenNotFoundException;
+import com.symphonia.gathering.domain.policy.GatheringPolicy;
+import com.symphonia.gathering.domain.repository.GatheringJoinTokenRepository;
+import com.symphonia.gathering.domain.repository.GatheringRepository;
+import com.symphonia.gathering.domain.repository.GatheringRetentionRepository;
+import com.symphonia.gathering.domain.repository.ParticipantGoogleSubjectRepository;
+import com.symphonia.gathering.domain.vo.PhoneNumber;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
+
+@QueryService
+@RequiredArgsConstructor
+public class JoinGatheringQueryService implements VerifyGatheringJoinableUseCase {
+    private final GatheringRepository gatheringRepository;
+    private final GatheringJoinTokenRepository gatheringJoinTokenRepository;
+    private final ParticipantGoogleSubjectRepository participantGoogleSubjectRepository;
+    private final GatheringRetentionRepository gatheringRetentionRepository;
+    private final Clock clock;
+
+    @Override
+    public void verify(VerifyGatheringJoinableQuery query) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Long gatheringId =
+                gatheringJoinTokenRepository
+                        .findGatheringIdByValue(query.joinToken())
+                        .orElseThrow(JoinTokenNotFoundException::new);
+        gatheringRetentionRepository
+                .findByGatheringId(gatheringId)
+                .filter(retention -> !retention.isExpired(now))
+                .orElseThrow(JoinTokenNotFoundException::new);
+        Gathering gathering =
+                gatheringRepository
+                        .findById(gatheringId)
+                        .orElseThrow(GatheringNotFoundException::new);
+        boolean joinedByGoogleAccount =
+                participantGoogleSubjectRepository.exists(gatheringId, query.googleSubject());
+        PhoneNumber phoneNumber = PhoneNumber.from(query.phoneNumber());
+
+        GatheringPolicy.validateJoin(
+                gathering.getRecordingClosesAt(),
+                now,
+                query.consentAgreed(),
+                query.consentVersion(),
+                joinedByGoogleAccount,
+                gathering.hasJoined(phoneNumber),
+                gathering.getParticipants().size());
+    }
+}

@@ -117,11 +117,14 @@ public class JoinGatheringCommandService
             boolean joinedByGoogleAccount) {
         LocalDateTime now = LocalDateTime.now(clock);
         PhoneNumber phoneNumber = PhoneNumber.from(rawPhoneNumber);
-        GatheringPolicy.validateJoinable(gathering.getRecordingClosesAt(), now);
-        GatheringPolicy.validateConsent(consentAgreed, consentVersion);
-        GatheringPolicy.validateGoogleAccountNotJoined(joinedByGoogleAccount);
-        GatheringPolicy.validatePhoneNumberNotUsed(gathering.hasJoined(phoneNumber));
-        GatheringPolicy.validateParticipantAddable(gathering.getParticipants().size());
+        GatheringPolicy.validateJoin(
+                gathering.getRecordingClosesAt(),
+                now,
+                consentAgreed,
+                consentVersion,
+                joinedByGoogleAccount,
+                gathering.hasJoined(phoneNumber),
+                gathering.getParticipants().size());
 
         gathering.join(name, phoneNumber, consentVersion, now);
         Gathering savedGathering = gatheringRepository.save(gathering);

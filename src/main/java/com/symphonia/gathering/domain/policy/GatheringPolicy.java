@@ -78,6 +78,22 @@ public enum GatheringPolicy {
         return recordingExtended ? RECORDING_PERIOD.plus(RECORDING_EXTENSION) : RECORDING_PERIOD;
     }
 
+    // 참여 요청 전체를 검증한다. 둘 이상 해당하면 먼저 검사한 에러를 알리므로 순서를 바꾸지 않는다.
+    public static void validateJoin(
+            LocalDateTime recordingClosesAt,
+            LocalDateTime now,
+            boolean consentAgreed,
+            String consentVersion,
+            boolean joinedByGoogleAccount,
+            boolean phoneNumberUsed,
+            int participantCount) {
+        validateJoinable(recordingClosesAt, now);
+        validateConsent(consentAgreed, consentVersion);
+        validateGoogleAccountNotJoined(joinedByGoogleAccount);
+        validatePhoneNumberNotUsed(phoneNumberUsed);
+        validateParticipantAddable(participantCount);
+    }
+
     public static void validateJoinable(LocalDateTime recordingClosesAt, LocalDateTime now) {
         if (!isWithinRecordingPeriod(recordingClosesAt, now)) {
             throw new GatheringJoinClosedException();
