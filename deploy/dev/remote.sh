@@ -308,8 +308,8 @@ deploy() {
     fi
     set_env_value APP_IMAGE "$image"
 
-    # 지표 수집이 실패해도 배포는 이미 끝났으므로 경고만 남긴다. 설정 파일은 마운트라 컨테이너를 다시 만들어야 반영된다.
-    compose up -d --force-recreate --no-deps alloy || echo "! Alloy를 시작하지 못했습니다. 지표가 Grafana Cloud로 가지 않습니다" >&2
+    # 지표와 로그 수집이 실패해도 배포는 이미 끝났으므로 경고만 남긴다. 설정 파일은 마운트라 컨테이너를 다시 만들어야 반영된다.
+    compose up -d --force-recreate --no-deps alloy || echo "! Alloy를 시작하지 못했습니다. 지표와 로그가 Grafana Cloud로 가지 않습니다" >&2
 
     # 실행 중이 아닌 이미지는 지워 디스크가 차지 않게 한다.
     docker image prune -af > /dev/null

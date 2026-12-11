@@ -29,7 +29,8 @@ public class AuditLogRecorder {
         } catch (JacksonException e) {
             log.warn("감사 로그 JSON 직렬화에 실패했습니다.", e);
 
-            return entry.toString();
+            // Alloy는 JSON 형식의 IP만 가리므로 IP가 든 source는 남기지 않는다.
+            return entry.event() + " " + entry.user();
         }
     }
 }

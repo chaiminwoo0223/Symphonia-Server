@@ -126,7 +126,7 @@ class AuditAspectTest extends UnitTest {
 
             @Test
             @DisplayName("에러 코드의 고정 메시지를 detail로 남긴다")
-            void shouldRecordErrorCodeMessageWhenBusinessException() {
+            void shouldRecordErrorCodeMessage() {
                 // when & then
                 assertThatThrownBy(() -> auditAspect.audit(joinPoint, audited)).isSameAs(exception);
                 then(auditLogRecorder)
@@ -141,8 +141,8 @@ class AuditAspectTest extends UnitTest {
         }
 
         @Nested
-        @DisplayName("대상 메서드가 예외를 던진 경우")
-        class WhenTargetMethodThrows {
+        @DisplayName("대상 메서드가 BusinessException이 아닌 예외를 던진 경우")
+        class WhenTargetMethodThrowsNonBusinessException {
             private final RuntimeException exception = new RuntimeException("실패 원인");
 
             @BeforeEach
