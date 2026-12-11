@@ -11,6 +11,7 @@ import com.symphonia.UnitTest;
 import com.symphonia.catalog.application.cache.CatalogCache;
 import com.symphonia.catalog.application.service.CatalogQueryService;
 import com.symphonia.catalog.application.service.RefreshCatalogCacheService;
+import com.symphonia.catalog.application.usecase.GetCatalogReferencesUseCase;
 import com.symphonia.catalog.domain.entity.Anju;
 import com.symphonia.catalog.domain.entity.Drink;
 import com.symphonia.catalog.domain.repository.AnjuRepository;
@@ -48,10 +49,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.context.ApplicationEventPublisher;
 
-@DisplayName("PairingQueryService 단위 테스트")
-class PairingQueryServiceTest extends UnitTest {
+@DisplayName("RecommendPairingService 단위 테스트")
+class RecommendPairingServiceTest extends UnitTest {
 
-    private PairingQueryService pairingQueryService;
+    private RecommendPairingService recommendPairingService;
 
     @Mock private DrinkRepository drinkRepository;
     @Mock private DrinkStyleRepository drinkStyleRepository;
@@ -59,13 +60,15 @@ class PairingQueryServiceTest extends UnitTest {
     @Mock private CatalogCache catalogCache;
     @Mock private PairingRatingSummaryRepository pairingRatingSummaryRepository;
     @Mock private PairingFeedbackRepository pairingFeedbackRepository;
+    @Mock private GetCatalogReferencesUseCase getCatalogReferencesUseCase;
     @Mock private ApplicationEventPublisher eventPublisher;
 
-    // 카탈로그 조회는 실제 CatalogQueryService에 맡긴다. 그래서 Repository 스텁만으로 카탈로그 상태를 준비한다.
+    // 카탈로그와 피드백 조회는 실제 CatalogQueryService와 PairingFeedbackQueryService에 맡긴다. 그래서 Repository 스텁만으로
+    // 두 상태를 준비한다.
     @BeforeEach
     void setUp() {
-        pairingQueryService =
-                new PairingQueryService(
+        recommendPairingService =
+                new RecommendPairingService(
                         new CatalogQueryService(
                                 drinkRepository,
                                 anjuRepository,
@@ -75,8 +78,10 @@ class PairingQueryServiceTest extends UnitTest {
                                         drinkStyleRepository,
                                         anjuRepository,
                                         catalogCache)),
-                        pairingRatingSummaryRepository,
-                        pairingFeedbackRepository,
+                        new PairingFeedbackQueryService(
+                                pairingFeedbackRepository,
+                                pairingRatingSummaryRepository,
+                                getCatalogReferencesUseCase),
                         eventPublisher);
     }
 
@@ -111,7 +116,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).isNotEmpty();
@@ -126,7 +131,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            pairingQueryService.recommend(query);
+            recommendPairingService.recommend(query);
 
             // then
             then(eventPublisher).should().publishEvent(new PairingRecommendedEvent());
@@ -143,7 +148,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).hasSize(5);
@@ -166,7 +171,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -195,7 +200,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             PairingResult fruitResult =
@@ -229,7 +234,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             PairingResult sojuResult =
@@ -268,7 +273,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -289,7 +294,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).hasSize(5);
@@ -305,7 +310,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).extracting(PairingResult::drinkNonAlcoholic).containsOnly(false);
@@ -332,7 +337,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).hasSize(5);
@@ -364,7 +369,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).hasSize(5);
@@ -407,7 +412,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -432,7 +437,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -453,7 +458,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -477,7 +482,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -504,7 +509,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -529,7 +534,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().attendeeAllergies(AllergyType.WHEAT).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -557,7 +562,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().attendeeAllergies(AllergyType.WHEAT).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).isEmpty();
@@ -573,7 +578,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when & then
-            assertThatThrownBy(() -> pairingQueryService.recommend(query))
+            assertThatThrownBy(() -> recommendPairingService.recommend(query))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("Drink");
             then(eventPublisher).shouldHaveNoInteractions();
@@ -588,7 +593,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when & then
-            assertThatThrownBy(() -> pairingQueryService.recommend(query))
+            assertThatThrownBy(() -> recommendPairingService.recommend(query))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("Anju");
         }
@@ -612,9 +617,9 @@ class PairingQueryServiceTest extends UnitTest {
 
             // when
             List<PairingResult> resultsInOriginalOrder =
-                    pairingQueryService.recommend(query).pairings();
+                    recommendPairingService.recommend(query).pairings();
             List<PairingResult> resultsInReversedOrder =
-                    pairingQueryService.recommend(query).pairings();
+                    recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(resultsInOriginalOrder).hasSize(2);
@@ -636,7 +641,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.get(0).score()).isEqualTo(results.get(1).score());
@@ -659,7 +664,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.get(0).score()).isEqualTo(results.get(1).score());
@@ -682,7 +687,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons()).contains(PairingReason.ABV_LIMIT.message());
@@ -701,7 +706,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -721,7 +726,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons()).contains(PairingReason.LIGHT_ANJU.message());
@@ -740,7 +745,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -760,7 +765,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -778,7 +783,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -794,7 +799,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().attendeeAllergies(AllergyType.WHEAT).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -809,7 +814,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -825,7 +830,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons()).contains(PairingReason.FLAVOR_MATCH.message());
@@ -842,7 +847,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -864,7 +869,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -886,7 +891,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons()).contains(PairingReason.FLAVOR_MATCH.message());
@@ -910,7 +915,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(scoreOf(results, AnjuFixture.BOILED_PORK))
@@ -931,7 +936,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().anjuName())
@@ -953,7 +958,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().anjuName())
@@ -976,7 +981,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().anjuName())
@@ -999,7 +1004,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(scoreOfDrink(results, DrinkFixture.CASS_FRESH.getName()))
@@ -1022,7 +1027,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1044,7 +1049,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1065,7 +1070,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1082,7 +1087,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1097,7 +1102,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1114,7 +1119,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1132,7 +1137,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1149,7 +1154,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1170,7 +1175,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1189,7 +1194,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1206,7 +1211,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().reasons())
@@ -1224,7 +1229,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.CELEBRATORY).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().anjuName()).isEqualTo(AnjuFixture.BOILED_PORK.getName());
@@ -1253,7 +1258,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.FORMAL).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1275,7 +1280,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.get(0).score()).isEqualTo(results.get(1).score());
@@ -1296,7 +1301,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.FORMAL).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1333,7 +1338,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.getFirst().anjuName())
@@ -1352,7 +1357,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.subList(0, GOLDEN_TOP_RANK))
@@ -1375,7 +1380,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.subList(0, GOLDEN_TOP_RANK))
@@ -1405,7 +1410,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             List<PairingResult> topRanked = results.subList(0, GOLDEN_TOP_RANK);
@@ -1436,7 +1441,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.FORMAL).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.subList(0, GOLDEN_TOP_RANK))
@@ -1460,7 +1465,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.ROMANTIC).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.subList(0, GOLDEN_TOP_RANK))
@@ -1486,7 +1491,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.CASUAL).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results.subList(0, GOLDEN_TOP_RANK))
@@ -1511,7 +1516,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().moodType(MoodType.CELEBRATORY).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             List<PairingResult> topRanked = results.subList(0, GOLDEN_TOP_RANK);
@@ -1547,7 +1552,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(scoreOf(results, AnjuFixture.CATALOG_FRENCH_FRIES))
@@ -1575,7 +1580,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             then(pairingRatingSummaryRepository)
@@ -1599,7 +1604,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            pairingQueryService.recommend(query);
+            recommendPairingService.recommend(query);
 
             // then
             then(pairingRatingSummaryRepository)
@@ -1618,7 +1623,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1635,7 +1640,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1653,7 +1658,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1676,7 +1681,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1693,7 +1698,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1716,7 +1721,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().memberId(MEMBER_ID).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1735,7 +1740,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().memberId(MEMBER_ID).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1753,7 +1758,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().memberId(MEMBER_ID).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1793,7 +1798,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1812,7 +1817,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().memberId(MEMBER_ID).build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1828,7 +1833,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             then(pairingFeedbackRepository).shouldHaveNoInteractions();
@@ -1848,7 +1853,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1865,7 +1870,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1894,7 +1899,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1915,7 +1920,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1936,7 +1941,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1960,7 +1965,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -1987,7 +1992,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -2014,7 +2019,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results)
@@ -2044,7 +2049,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).extracting(PairingResult::anjuId).containsExactly(2L);
@@ -2076,7 +2081,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            List<PairingResult> results = pairingQueryService.recommend(query).pairings();
+            List<PairingResult> results = recommendPairingService.recommend(query).pairings();
 
             // then
             assertThat(results).extracting(PairingResult::drinkId).containsExactly(2L);
@@ -2099,7 +2104,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.pairings()).isEmpty();
@@ -2122,7 +2127,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().attendeeAllergies(AllergyType.WHEAT).build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.pairings()).isEmpty();
@@ -2142,7 +2147,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.pairings()).isNotEmpty();
@@ -2163,7 +2168,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.notices())
@@ -2182,7 +2187,7 @@ class PairingQueryServiceTest extends UnitTest {
                             .build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.notices()).isEmpty();
@@ -2196,7 +2201,7 @@ class PairingQueryServiceTest extends UnitTest {
             RecommendPairingQuery query = new RecommendPairingQueryFixture().build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.notices()).isEmpty();
@@ -2215,7 +2220,7 @@ class PairingQueryServiceTest extends UnitTest {
                     new RecommendPairingQueryFixture().memberId(MEMBER_ID).build();
 
             // when
-            PairingRecommendationResult result = pairingQueryService.recommend(query);
+            PairingRecommendationResult result = recommendPairingService.recommend(query);
 
             // then
             assertThat(result.pairings()).isEmpty();

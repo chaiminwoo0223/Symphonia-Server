@@ -62,6 +62,51 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         }
 
         @Test
+        @DisplayName("값이 직전에 읽은 것과 같으면 같은 객체를 돌려준다")
+        void shouldReturnSameCatalogWhenValueIsUnchanged() {
+            // given
+            catalogCache.put(catalog());
+            CatalogResult previous = catalogCache.find().orElseThrow();
+
+            // when
+            Optional<CatalogResult> result = catalogCache.find();
+
+            // then
+            assertThat(result).get().isSameAs(previous);
+        }
+
+        @Test
+        @DisplayName("한 번 읽은 뒤 값이 바뀌면 새 카탈로그를 돌려준다")
+        void shouldReturnNewCatalogWhenValueChangedAfterRead() {
+            // given
+            catalogCache.put(catalog());
+            catalogCache.find();
+            CatalogResult updated = new CatalogResult(List.of(), List.of());
+            catalogCache.put(updated);
+
+            // when
+            Optional<CatalogResult> result = catalogCache.find();
+
+            // then
+            assertThat(result).contains(updated);
+        }
+
+        @Test
+        @DisplayName("정상 값을 읽은 뒤 값이 깨지면 빈 Optional을 반환한다")
+        void shouldReturnEmptyWhenValueBrokenAfterRead() {
+            // given
+            catalogCache.put(catalog());
+            catalogCache.find();
+            redisTemplate.opsForValue().set(KEY, "깨진 값");
+
+            // when
+            Optional<CatalogResult> result = catalogCache.find();
+
+            // then
+            assertThat(result).isEmpty();
+        }
+
+        @Test
         @DisplayName("캐시에 값이 없으면 빈 Optional을 반환한다")
         void shouldReturnEmptyWhenKeyNotExists() {
             // when

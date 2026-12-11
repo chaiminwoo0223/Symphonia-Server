@@ -87,6 +87,7 @@
 - 읽기는 Cache-Aside다. `CatalogQueryService.get`이 캐시에서 읽고, 없으면 `RefreshCatalogCacheUseCase`로 DB에서 읽어 채운다. 도수 상한은 `CatalogResult.filterByMaxAbv`로 메모리에서 적용하고, 상한별로 키를 나누지 않는다.
 - 갱신은 Write-Through다. `ImportCatalogRunner`가 적재를 모두 마친 뒤 새 카탈로그로 덮어쓴다. 적재가 중간에 실패하면 갱신하지 않으므로 캐시는 적재 전 카탈로그로 남고, 다시 적재하거나 만료되면 갱신된다.
 - 캐시 인터페이스 `CatalogCache`는 `catalog.application.cache`에, 구현체 `RedisCatalogCache`은 `catalog.infrastructure.redis`에 두고 `StringRedisTemplate`을 쓴다. Spring Cache와 Caffeine은 쓰지 않는다.
+- `RedisCatalogCache`는 값을 요청마다 Redis에서 읽되, 직전에 읽은 값과 같으면 다시 역직렬화하지 않고 같은 객체를 돌려준다. 받은 쪽은 `CatalogResult` 안의 값을 바꾸지 않는다.
 - Redis 장애와 역직렬화 실패는 구현체가 경고 로그만 남기고 DB 조회로 대체한다. 역직렬화에 실패한 값은 미스로 보고 DB에서 읽은 값으로 다시 덮어쓴다.
 - 평점 집계(`PairingRatingSummary`)는 캐시하지 않는다. 피드백이 다음 추천에 바로 반영되어야 한다.
 

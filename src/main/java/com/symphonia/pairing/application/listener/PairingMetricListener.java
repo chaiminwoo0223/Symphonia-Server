@@ -15,7 +15,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class PairingMetricListener {
     private final PairingMetricRecorder pairingMetricRecorder;
 
-    @TransactionalEventListener(phase = AFTER_COMMIT)
+    // 추천은 트랜잭션 없이 발행하므로 fallbackExecution이 없으면 세지 않는다.
+    @TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)
     public void handle(PairingRecommendedEvent event) {
         pairingMetricRecorder.recordRecommended();
     }

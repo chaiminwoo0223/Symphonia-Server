@@ -88,7 +88,7 @@ infrastructure ──→  application  ──→  domain   (infrastructure는 do
 - `VerifyCatalogReferencesUseCase.verify`는 `CatalogReferencesQuery`를 받고 반환값이 없다. 없는 대상은 `DrinkNotFoundException`, `AnjuNotFoundException`으로 알린다.
 - `CatalogResult`는 추천에 필요한 값을 원시값과 enum으로 담는다. 음식 계열 판정은 계열마다 비트 하나인 `harmonizeMask`로 담고, `pairing`은 두 값의 비트 AND만 본다.
 - `CatalogResult`는 음료 종류(스타일의 `DrinkCategory`)와 안주의 주재료 계열, 형태, 매운맛 여부도 enum과 원시값으로 담는다.
-- `CatalogResult`를 `PairingDrink`, `PairingAnju`로 바꾸는 코드는 `PairingQueryService`의 private 메서드에 둔다.
+- `CatalogResult`를 `PairingDrink`, `PairingAnju`로 바꾸는 코드는 `RecommendPairingService`의 private 메서드에 둔다.
 - 타입 이름에 `Candidate`, `Item(s)`를 쓰지 않는다.
 
 ## 트랜잭션 / CQRS

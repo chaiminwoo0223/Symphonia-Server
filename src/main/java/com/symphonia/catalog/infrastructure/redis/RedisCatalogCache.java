@@ -29,6 +29,8 @@ public class RedisCatalogCache implements CatalogCache {
     private final Counter hitCounter;
     private final Counter missCounter;
     private final Counter errorCounter;
+    // 직전에 읽은 값이다. 값이 같으면 다시 역직렬화하지 않고, 요청들이 같은 객체를 함께 읽는다.
+    private volatile LastRead lastRead;
 
     public RedisCatalogCache(
             StringRedisTemplate redisTemplate, JsonMapper jsonMapper, MeterRegistry meterRegistry) {
@@ -72,7 +74,14 @@ public class RedisCatalogCache implements CatalogCache {
 
     // 값이 JSON null이면 null을 돌려주고, 이 경우 map이 빈 Optional로 만든다.
     private CatalogResult toCatalog(String json) {
-        return jsonMapper.readValue(json, CatalogResult.class);
+        LastRead last = lastRead;
+        if (last != null && last.json().equals(json)) {
+            return last.catalog();
+        }
+        CatalogResult catalog = jsonMapper.readValue(json, CatalogResult.class);
+        lastRead = new LastRead(json, catalog);
+
+        return catalog;
     }
 
     private void countLookup(Optional<CatalogResult> catalog) {
@@ -82,4 +91,6 @@ public class RedisCatalogCache implements CatalogCache {
         }
         missCounter.increment();
     }
+
+    private record LastRead(String json, CatalogResult catalog) {}
 }
