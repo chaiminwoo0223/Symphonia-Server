@@ -55,13 +55,6 @@ public class PairingFeedbackQueryService
                 ratingSummaries, dislikedCombinationsOf(query.memberId()));
     }
 
-    // 비로그인 요청은 제외할 조합이 없고 피드백도 조회하지 않는다.
-    private Set<CombinationId> dislikedCombinationsOf(Long memberId) {
-        return memberId == null
-                ? Set.of()
-                : pairingFeedbackRepository.findDislikedCombinationsByMemberId(memberId);
-    }
-
     // 피드백마다 이름을 따로 읽으면 한 페이지에 최대 size의 두 배만큼 조회하므로, 쌍을 모아 한 번에 읽는다.
     private List<MemberPairingFeedbackResult> toResults(List<PairingFeedback> page) {
         List<CatalogReferencesResult> catalogReferences =
@@ -80,5 +73,12 @@ public class PairingFeedbackQueryService
                                 MemberPairingFeedbackResult.of(
                                         page.get(index), catalogReferences.get(index)))
                 .toList();
+    }
+
+    // 비로그인 요청은 제외할 조합이 없고 피드백도 조회하지 않는다.
+    private Set<CombinationId> dislikedCombinationsOf(Long memberId) {
+        return memberId == null
+                ? Set.of()
+                : pairingFeedbackRepository.findDislikedCombinationsByMemberId(memberId);
     }
 }

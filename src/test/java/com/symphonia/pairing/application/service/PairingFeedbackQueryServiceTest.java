@@ -179,34 +179,44 @@ class PairingFeedbackQueryServiceTest extends UnitTest {
                     .willReturn(List.of(ratingSummary));
         }
 
-        @Test
-        @DisplayName("회원이면 요청한 상황의 평점 집계와 그 회원이 싫어요를 준 조합을 반환한다")
-        void shouldReturnRatingSummariesAndDislikedCombinationsWhenMember() {
-            // given
-            CombinationId disliked = new CombinationId(3L, 4L);
-            given(pairingFeedbackRepository.findDislikedCombinationsByMemberId(MEMBER_ID))
-                    .willReturn(Set.of(disliked));
+        @Nested
+        @DisplayName("회원인 경우")
+        class WhenMember {
 
-            // when
-            RecommendationFeedbackResult result =
-                    pairingFeedbackQueryService.getRecommendationFeedback(query(MEMBER_ID));
+            @Test
+            @DisplayName("요청한 상황의 평점 집계와 그 회원이 싫어요를 준 조합을 반환한다")
+            void shouldReturnRatingSummariesAndDislikedCombinations() {
+                // given
+                CombinationId disliked = new CombinationId(3L, 4L);
+                given(pairingFeedbackRepository.findDislikedCombinationsByMemberId(MEMBER_ID))
+                        .willReturn(Set.of(disliked));
 
-            // then
-            assertThat(result.ratingSummaries()).containsExactly(ratingSummary);
-            assertThat(result.dislikedCombinations()).containsExactly(disliked);
+                // when
+                RecommendationFeedbackResult result =
+                        pairingFeedbackQueryService.getRecommendationFeedback(query(MEMBER_ID));
+
+                // then
+                assertThat(result.ratingSummaries()).containsExactly(ratingSummary);
+                assertThat(result.dislikedCombinations()).containsExactly(disliked);
+            }
         }
 
-        @Test
-        @DisplayName("비로그인이면 싫어요 조합을 조회하지 않고 평점 집계만 반환한다")
-        void shouldNotQueryDislikedCombinationsWhenMemberIdMissing() {
-            // when
-            RecommendationFeedbackResult result =
-                    pairingFeedbackQueryService.getRecommendationFeedback(query(null));
+        @Nested
+        @DisplayName("비로그인인 경우")
+        class WhenNotLoggedIn {
 
-            // then
-            then(pairingFeedbackRepository).shouldHaveNoInteractions();
-            assertThat(result.ratingSummaries()).containsExactly(ratingSummary);
-            assertThat(result.dislikedCombinations()).isEmpty();
+            @Test
+            @DisplayName("싫어요 조합을 조회하지 않고 평점 집계만 반환한다")
+            void shouldNotQueryDislikedCombinations() {
+                // when
+                RecommendationFeedbackResult result =
+                        pairingFeedbackQueryService.getRecommendationFeedback(query(null));
+
+                // then
+                then(pairingFeedbackRepository).shouldHaveNoInteractions();
+                assertThat(result.ratingSummaries()).containsExactly(ratingSummary);
+                assertThat(result.dislikedCombinations()).isEmpty();
+            }
         }
 
         private GetRecommendationFeedbackQuery query(Long memberId) {

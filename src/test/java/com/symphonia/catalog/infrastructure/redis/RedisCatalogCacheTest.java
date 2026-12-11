@@ -66,13 +66,13 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         void shouldReturnSameCatalogWhenValueIsUnchanged() {
             // given
             catalogCache.put(catalog());
-            CatalogResult previous = catalogCache.find().orElseThrow();
+            Optional<CatalogResult> previous = catalogCache.find();
 
             // when
             Optional<CatalogResult> result = catalogCache.find();
 
             // then
-            assertThat(result).get().isSameAs(previous);
+            assertThat(result).get().isSameAs(previous.orElseThrow());
         }
 
         @Test
