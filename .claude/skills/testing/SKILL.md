@@ -23,7 +23,7 @@ JUnit 5, Mockito, Testcontainers를 쓴다.
 | `presentation` (Controller) | 요청/응답, 인증/인가, 예외 매핑 | `IntegrationTest` (`@SpringBootTest` + `@AutoConfigureMockMvc`) |
 
 - `domain` 계층 테스트는 만들지 않는다. 도메인 로직은 그 로직을 쓰는 `*Service` 테스트로 검증한다(예: `Pairing.recommend`는 `RecommendPairingServiceTest`). 일시적으로 도메인 테스트가 필요하면 커밋하지 않고 작업이 끝나면 삭제한다.
-- `RecommendPairingServiceTest`는 `GetCatalogUseCase`와 `GetRecommendationFeedbackUseCase`를 mock하지 않고, mock Repository를 넣은 실제 `CatalogQueryService`와 `PairingFeedbackQueryService`로 `@BeforeEach`에서 SUT를 조립한다. `CatalogQueryService` 자체는 `CatalogQueryServiceTest`가 검증한다.
+- `RecommendPairingServiceTest`는 `GetCatalogUseCase`와 `GetRecommendationFeedbackUseCase`를 mock하지 않고, mock 캐시와 Repository를 넣은 실제 `GetCatalogService`와 `PairingFeedbackQueryService`로 `@BeforeEach`에서 SUT를 조립한다. `GetCatalogService` 자체는 `GetCatalogServiceTest`가 검증한다.
 
 ## 테스트 컨테이너
 

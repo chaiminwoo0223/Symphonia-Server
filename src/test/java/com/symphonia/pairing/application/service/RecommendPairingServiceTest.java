@@ -9,7 +9,7 @@ import static org.mockito.BDDMockito.then;
 
 import com.symphonia.UnitTest;
 import com.symphonia.catalog.application.cache.CatalogCache;
-import com.symphonia.catalog.application.service.CatalogQueryService;
+import com.symphonia.catalog.application.service.GetCatalogService;
 import com.symphonia.catalog.application.service.RefreshCatalogCacheService;
 import com.symphonia.catalog.application.usecase.GetCatalogReferencesUseCase;
 import com.symphonia.catalog.domain.entity.Anju;
@@ -63,15 +63,13 @@ class RecommendPairingServiceTest extends UnitTest {
     @Mock private GetCatalogReferencesUseCase getCatalogReferencesUseCase;
     @Mock private ApplicationEventPublisher eventPublisher;
 
-    // 카탈로그와 피드백 조회는 실제 CatalogQueryService와 PairingFeedbackQueryService에 맡긴다. 그래서 Repository 스텁만으로
+    // 카탈로그와 피드백 조회는 실제 GetCatalogService와 PairingFeedbackQueryService에 맡긴다. 그래서 Repository 스텁만으로
     // 두 상태를 준비한다.
     @BeforeEach
     void setUp() {
         recommendPairingService =
                 new RecommendPairingService(
-                        new CatalogQueryService(
-                                drinkRepository,
-                                anjuRepository,
+                        new GetCatalogService(
                                 catalogCache,
                                 new RefreshCatalogCacheService(
                                         drinkRepository,
