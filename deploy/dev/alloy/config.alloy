@@ -1,4 +1,4 @@
-// 앱 VM의 지표를 Grafana Cloud로 보낸다. 연결 값은 compose.yaml이 환경변수로 넘긴다.
+// 앱 VM의 지표와 앱 로그를 Grafana Cloud로 보낸다. 연결 값은 compose.yaml이 환경변수로 넘긴다.
 
 prometheus.remote_write "grafana_cloud" {
 	endpoint {
@@ -98,4 +98,50 @@ prometheus.scrape "cloud_sql" {
 	targets         = discovery.relabel.cloud_sql.output
 	scrape_interval = "60s"
 	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// 앱이 색상마다 볼륨에 쓰는 로그 파일이다. 아직 배포한 적 없는 색상은 파일이 없어 건너뛴다.
+local.file_match "app" {
+	path_targets = [
+		{"__path__" = "/var/log/app/blue/app.log", "color" = "blue"},
+		{"__path__" = "/var/log/app/green/app.log", "color" = "green"},
+	]
+}
+
+loki.source.file "app" {
+	targets    = local.file_match.app.targets
+	forward_to = [loki.process.app.receiver]
+}
+
+loki.process "app" {
+	// 감사 로그의 클라이언트 IP는 외부로 보내지 않는다. 원본은 VM의 로그 파일에만 남는다.
+	// 감사 로그는 JSON 로그의 message 안에 다시 JSON 문자열로 들어가므로 따옴표가 이스케이프돼 있다.
+	stage.replace {
+		expression = `\\"ip\\":\\"([^"\\]+)\\"`
+		replace    = "masked"
+	}
+
+	// 라벨은 environment, job, color만 남긴다.
+	stage.label_drop {
+		values = ["filename"]
+	}
+
+	forward_to = [loki.write.grafana_cloud.receiver]
+}
+
+loki.write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_LOGS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_LOGS_USERNAME")
+			password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+		}
+	}
+
+	// 요청 id, 회원 id, IP처럼 값이 늘어나는 항목은 라벨로 쓰지 않고 로그 본문에서 걸러 본다.
+	external_labels = {
+		environment = "dev",
+		job         = "symphonia",
+	}
 }

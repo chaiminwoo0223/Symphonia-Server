@@ -19,6 +19,11 @@ spring:
 logging:
   level:
     com.symphonia: info
+  # 로그 저장소에서 수준과 로거로 걸러 볼 수 있게 JSON으로 남긴다.
+  structured:
+    format:
+      console: ecs
+      file: ecs
 
 # 알림이 조용히 사라지지 않도록 항상 실제로 발송한다. FCM_SERVICE_ACCOUNT가 없으면 기동하지 않는다.
 notification:

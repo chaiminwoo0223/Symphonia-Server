@@ -6,6 +6,13 @@
       "type": "datasource",
       "pluginId": "prometheus",
       "pluginName": "Prometheus"
+    },
+    {
+      "name": "DS_LOKI",
+      "label": "Loki",
+      "type": "datasource",
+      "pluginId": "loki",
+      "pluginName": "Loki"
     }
   ],
   "title": "Mariajou dev 부하 테스트",
@@ -824,6 +831,38 @@
           },
           "expr": "sum by (result) (increase(symphonia_notification_pushes_total{job=\"symphonia\"}[5m]))",
           "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "서버 로그(WARN, ERROR)",
+      "type": "logs",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "description": "앱의 경고와 오류 로그다. 감사 로그는 {job=\"symphonia\"} |= \"AUDIT\"로 조회한다.",
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{environment=\"dev\", job=\"symphonia\"} | json | log_level=~\"WARN|ERROR\""
         }
       ]
     }
