@@ -9,7 +9,7 @@
 - 원본과 같은 DB를 바꾸고 원본과 함께 롤백돼야 하는 후속 처리는 `@TransactionalEventListener(phase = BEFORE_COMMIT)` 리스너로 한다(예: 회원 삭제 때 `pairing_feedback` 익명화). 원본이 대상 도메인을 이미 의존하면 위처럼 UseCase를 부르고, 대상이 원본을 의존하는 방향이면 원본이 대상을 의존하지 않도록 이 리스너를 쓴다. 커밋 뒤 리스너의 DB 쓰기는 이미 끝난 트랜잭션에 참여해 반영되지 않는다.
 - `AFTER_COMMIT` 리스너가 실패해도 API 응답은 바뀌지 않는다. Spring이 ERROR 로그만 남기고 응답은 원본 그대로다.
 - 이벤트 이름은 `<Entity><과거분사>Event`(예: `MemberDeletedEvent`)다. 구독자에게 필요한 요청 컨텍스트(accessToken, ip 등)도 담을 수 있다.
-- 이벤트는 발행하는 도메인의 `application.event`에 정의하고, `@CommandService` 구현체 안에서 `ApplicationEventPublisher.publishEvent(...)`로 발행한다. 전환 지표 이벤트는 `@QueryService`와 `RecommendPairingService`에서도 발행한다. 트랜잭션 밖에서 발행하면 `AFTER_COMMIT` 리스너가 걸리지 않으므로, 트랜잭션 없이 발행하는 이벤트의 `AFTER_COMMIT` 리스너에는 `fallbackExecution = true`를 둔다.
+- 이벤트는 발행하는 도메인의 `application.event`에 정의하고, `@CommandService` 구현체 안에서 `ApplicationEventPublisher.publishEvent(...)`로 발행한다. 전환 지표 이벤트는 트랜잭션 없는 `RecommendPairingService`에서도 발행한다. 트랜잭션 밖에서 발행하면 `AFTER_COMMIT` 리스너가 걸리지 않으므로, 트랜잭션 없이 발행하는 이벤트의 `AFTER_COMMIT` 리스너에는 `fallbackExecution = true`를 둔다.
 - 구독은 구독하는 도메인의 `application.listener`에 `@Component` 클래스로 두고, 대상 도메인의 `*UseCase`에 위임만 한다. 전환 지표 리스너(`*MetricListener`)는 `*UseCase`가 아니라 같은 도메인의 `application.recorder` 인터페이스에 위임한다.
 - 공유 마커 인터페이스나 베이스 클래스(`common.event` 등)는 두지 않는다.
 

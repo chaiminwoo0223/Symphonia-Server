@@ -78,7 +78,7 @@
 - 점수를 배열에 담아 세 선정 규칙의 경계를 정렬 없이 한 번에 구하고, 경계를 넘는 쌍만 객체로 만든다.
 - 모든 쌍을 훑는 부분(`SelectionThresholds`의 경계 계산)은 스트림이 아니라 반복문으로 둔다. `TopScores`는 경계 이하 점수를 비교 한 번으로 버린다.
 - 음식 계열은 `Drink`, `Anju`가 만들 때 비트 집합으로 한 번 계산하고, `CatalogResult.harmonizeMask`로 넘긴다. 쌍마다 `PairingDrink.harmonizesWith`의 비트 AND 한 번으로 판정한다.
-- 추천(`RecommendPairingService`)에는 트랜잭션을 두지 않는다. 카탈로그는 트랜잭션 없이 캐시에서 읽고 피드백만 UseCase의 트랜잭션에서 읽어, DB 커넥션은 피드백을 읽는 동안에만 잡는다.
+- 추천(`RecommendPairingService`)에는 트랜잭션을 두지 않는다. 카탈로그는 트랜잭션 없이 캐시에서 읽고 피드백만 UseCase의 트랜잭션에서 읽어, 캐시에 값이 있으면 DB 커넥션은 피드백을 읽는 동안에만 잡는다.
 
 ## 음식 계열(Harmonize)
 
