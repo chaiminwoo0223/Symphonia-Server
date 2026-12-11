@@ -11,6 +11,7 @@ import com.symphonia.gathering.domain.repository.GatheringRepository;
 import com.symphonia.gathering.domain.repository.GatheringRetentionRepository;
 import com.symphonia.gathering.domain.repository.SettlementRepository;
 import com.symphonia.gathering.domain.vo.GatheringRetention;
+import com.symphonia.gathering.domain.vo.SplitMethod;
 import com.symphonia.gathering.fixture.GatheringFixture;
 import com.symphonia.gathering.fixture.ParticipantFixture;
 import com.symphonia.gathering.fixture.SettlementFixture;
@@ -19,6 +20,7 @@ import com.symphonia.gathering.infrastructure.crypto.config.GatheringCryptoConfi
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -105,6 +107,27 @@ class GatheringRetentionRepositoryImplTest extends RepositoryTest {
             assertThat(result.gatheringId()).isEqualTo(gatheringId);
             assertThat(result.deletesAt()).isEqualTo(cancelledAt.plusDays(7));
             assertThat(result.dataKeyDiscarded()).isFalse();
+        }
+
+        @Test
+        @DisplayName("기록 기간 뒤의 수정으로 정산이 끝났으면 수정한 시각의 7일 뒤를 파기 시각으로 반환한다")
+        void shouldCalculateDeletesAtFromUpdatedAt() {
+            // given: 다른 참여자의 분담금을 0원으로 고쳐 상태를 바꾼 시각 없이 정산이 끝난 상태
+            LocalDateTime updatedAt = OPENED_AT.plusDays(10);
+            Settlement updated = recordDinner();
+            updated.update(
+                    roundId,
+                    SplitMethod.of(10_000L, kimId, List.of(kimId, leeId), Map.of(leeId, 0L)),
+                    updatedAt);
+            settlementRepository.save(updated);
+            clearPersistenceContext();
+
+            // when
+            GatheringRetention result =
+                    gatheringRetentionRepository.findByParticipantId(leeId).orElseThrow();
+
+            // then
+            assertThat(result.deletesAt()).isEqualTo(updatedAt.plusDays(7));
         }
 
         @Test

@@ -22,6 +22,7 @@ import com.symphonia.gathering.domain.repository.ParticipantPairingFeedbackRepos
 import com.symphonia.gathering.domain.repository.SettlementRepository;
 import com.symphonia.gathering.domain.vo.GatheringPairing;
 import com.symphonia.gathering.domain.vo.GatheringRetention;
+import com.symphonia.gathering.domain.vo.SplitMethod;
 import com.symphonia.gathering.fixture.GatheringRoundFixture;
 import com.symphonia.gathering.fixture.SettlementFixture;
 import com.symphonia.global.config.TimeConfig;
@@ -54,7 +55,7 @@ class PurgeGatheringServiceTest extends UnitTest {
     private static final Long DRINK_ID = 1L;
     private static final Long ANJU_ID = 2L;
     private static final List<Long> PARTICIPANT_IDS = List.of(PAYER_ID, LEE_ID, PARK_ID);
-    private static final LocalDateTime OPENED_AT = LocalDateTime.of(2026, 10, 1, 18, 0);
+    private static final LocalDateTime OPENED_AT = LocalDateTime.of(2026, 10, 27, 18, 0);
     private static final LocalDateTime RECORDING_CLOSES_AT = OPENED_AT.plusHours(48);
     private static final LocalDateTime EXTENDED_RECORDING_CLOSES_AT = OPENED_AT.plusHours(96);
     private static final LocalDateTime MAX_DELETES_AT = OPENED_AT.plusDays(29);
@@ -177,6 +178,39 @@ class PurgeGatheringServiceTest extends UnitTest {
                 Settlement cancelled = unpaidSettlement();
                 cancelled.cancel(COMPLETED_AT);
                 givenRetention(settledSettlementAt(COMPLETED_AT.minusDays(1)), cancelled);
+
+                // when
+                boolean result = purgeGatheringService.discardDataKeyIfExpired(GATHERING_ID);
+
+                // then
+                assertThat(result).isTrue();
+            }
+        }
+
+        @Nested
+        @DisplayName("기록 기간이 끝난 뒤 수정해 정산이 끝난 경우")
+        class WhenSettledByUpdateAfterRecordingPeriod {
+
+            @Test
+            @DisplayName("수정하고 7일이 되기 1초 전이면 데이터 키를 지우지 않는다")
+            void shouldKeepDataKeyBeforeRetentionAfterUpdate() {
+                // given
+                givenNow(COMPLETED_AT.plusDays(7).minusSeconds(1));
+                givenRetention(settlementSettledByUpdateAt(COMPLETED_AT));
+
+                // when
+                boolean result = purgeGatheringService.discardDataKeyIfExpired(GATHERING_ID);
+
+                // then
+                assertThat(result).isFalse();
+            }
+
+            @Test
+            @DisplayName("수정하고 7일이 되는 순간 데이터 키를 지운다")
+            void shouldDiscardDataKeyAtRetentionAfterUpdate() {
+                // given
+                givenNow(COMPLETED_AT.plusDays(7));
+                givenRetention(settlementSettledByUpdateAt(COMPLETED_AT));
 
                 // when
                 boolean result = purgeGatheringService.discardDataKeyIfExpired(GATHERING_ID);
@@ -613,6 +647,21 @@ class PurgeGatheringServiceTest extends UnitTest {
         Settlement settlement = unpaidSettlement();
         settlement.markShareSent(PARK_ID, settledAt.minusDays(1));
         settlement.markShareSent(LEE_ID, settledAt);
+
+        return settlement;
+    }
+
+    // 이와 박의 분담금을 updatedAt에 0원으로 고쳐, 상태를 바꾼 시각 없이 정산이 끝난 정산 건이다.
+    private Settlement settlementSettledByUpdateAt(LocalDateTime updatedAt) {
+        Settlement settlement = unpaidSettlement();
+        settlement.update(
+                ROUND_ID,
+                SplitMethod.of(
+                        settlement.getTotalAmount(),
+                        PAYER_ID,
+                        PARTICIPANT_IDS,
+                        Map.of(LEE_ID, 0L, PARK_ID, 0L)),
+                updatedAt);
 
         return settlement;
     }

@@ -133,7 +133,8 @@ public interface GatheringApi {
     @PutMapping(GatheringEndpoints.SETTLEMENT)
     @Operation(
             summary = "정산 건 수정",
-            description = "돈을 보낸 참여자가 없는 정산 건을 수정합니다. 결제자는 바꿀 수 없으니, 결제자를 바꾸려면 취소하고 다시 기록합니다.")
+            description =
+                    "돈을 보낸 참여자가 없는 정산 건을 수정합니다. 기록 기간이 지나도 개인정보 파기 시각 전까지 수정할 수 있습니다. 결제자는 바꿀 수 없으니, 결제자를 바꾸려면 취소하고 다시 기록합니다. 기록 기간 뒤에 취소하면 다시 기록할 수 없습니다.")
     ResponseEntity<StandardResponse<SettlementResponse>> updateSettlement(
             @AuthenticationPrincipal String memberId,
             @PathVariable Long gatheringId,

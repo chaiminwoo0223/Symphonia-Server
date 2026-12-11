@@ -105,11 +105,12 @@ public class Settlement {
         return !isCancelled() && shares.stream().anyMatch(SettlementShare::isUnpaid);
     }
 
-    // 정산 건이 마지막으로 바뀐 시각이다. 분담금 상태를 바꾼 시각과 취소한 시각 중 가장 늦은 값이다.
-    // 기록이나 수정만 한 정산 건은 바뀐 시각이 없다. 기록과 수정은 기록 기간 안에만 할 수 있어, 파기 시각은 기록 기간이 끝나는 시각으로 정해진다.
+    // 정산 건이 마지막으로 바뀐 시각이다. 기록하거나 수정한 시각, 분담금 상태를 바꾼 시각, 취소한 시각 중 가장 늦은 값이다.
+    // 수정은 기록 기간 뒤에도 할 수 있고 분담금을 새로 만들어 상태를 바꾼 시각이 사라진다.
+    // 수정한 시각을 빼면 수정으로 정산이 끝난 모임의 파기 시각이 과거가 될 수 있다.
     public Optional<LocalDateTime> getLastChangedAt() {
         return Stream.concat(
-                        Stream.of(cancelledAt),
+                        Stream.of(recordedAt, cancelledAt),
                         shares.stream().map(SettlementShare::getStatusChangedAt))
                 .filter(Objects::nonNull)
                 .max(LocalDateTime::compareTo);

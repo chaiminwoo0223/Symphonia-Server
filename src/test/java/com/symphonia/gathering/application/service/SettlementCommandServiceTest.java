@@ -1105,18 +1105,42 @@ class SettlementCommandServiceTest extends UnitTest {
         class WhenRecordingPeriodClosed {
 
             @Test
-            @DisplayName("예외를 던지고 정산 건을 저장하지 않는다")
-            void shouldThrowSettlementRecordingClosedException() {
+            @DisplayName("보낸 분담금이 없으면 수정해 저장한다")
+            void shouldSaveUpdatedSettlement() {
                 // given
                 givenGathering(CLOSED_PERIOD_OPENED_AT);
                 givenSettlement(
                         SettlementFixture.DINNER.createWithId(
                                 SETTLEMENT_ID, GATHERING_ID, ROUND_ID, PAYER_ID, PARTICIPANT_IDS));
+                givenSaveReturnsSettlement();
+                UpdateSettlementCommand command = command();
+
+                // when
+                SettlementResult result = settlementCommandService.update(command);
+
+                // then
+                assertThat(result.totalAmount()).isEqualTo(20_000L);
+                then(settlementRepository).should().save(any(Settlement.class));
+            }
+
+            @Test
+            @DisplayName("보낸 분담금이 있으면 예외를 던지고 저장하지 않는다")
+            void shouldThrowSettlementSharesSentException() {
+                // given
+                givenGathering(CLOSED_PERIOD_OPENED_AT);
+                givenSettlement(
+                        SettlementFixture.DINNER.createWithFirstShareStatus(
+                                SETTLEMENT_ID,
+                                GATHERING_ID,
+                                ROUND_ID,
+                                PAYER_ID,
+                                PARTICIPANT_IDS,
+                                ShareStatus.SENT));
                 UpdateSettlementCommand command = command();
 
                 // when & then
                 assertThatThrownBy(() -> settlementCommandService.update(command))
-                        .isInstanceOf(SettlementRecordingClosedException.class);
+                        .isInstanceOf(SettlementSharesSentException.class);
                 thenSettlementNotSaved();
             }
         }
