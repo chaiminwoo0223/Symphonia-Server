@@ -53,6 +53,7 @@
 앱 VM의 `alloy` 컨테이너가 앱(두 색상), 호스트, Redis, Cloud SQL의 지표와 앱 로그를 Grafana Cloud로 보낸다. 설정은 `deploy/dev/alloy/config.alloy`에 있다.
 
 - Grafana Cloud 스택을 만들고 메트릭 쓰기(`metrics:write`)와 로그 쓰기(`logs:write`) 권한이 있는 API 토큰을 발급해 `GRAFANA_CLOUD_API_TOKEN`으로 등록한다. `GRAFANA_CLOUD_METRICS_URL`, `GRAFANA_CLOUD_METRICS_USERNAME`은 스택의 Prometheus 연결 정보에 있고, `GRAFANA_CLOUD_LOGS_URL`, `GRAFANA_CLOUD_LOGS_USERNAME`은 Loki 연결 정보에 있다. 로그 주소는 `/loki/api/v1/push`까지 적는다. 사용자 ID는 메트릭과 로그가 서로 다르다.
+- 이미 등록한 토큰에 로그 쓰기 권한이 없다면 Grafana Cloud에서 그 토큰에 `logs:write`를 추가한다. `up.sh`는 값이 있는 비밀값을 바꾸지 않는다.
 - 이미 만든 환경에서 처음 켜려면 `up.sh`를 다시 실행해 secret을 만들고 값을 입력한 뒤 `deploy.sh`를 실행한다. 값이 없으면 `write_env`가 중단되므로 GitHub Actions 배포도 그 전에는 실패한다.
 - 유휴 색상은 내려가 있으므로 그 색상의 `up`이 0인 것은 정상이다.
 - 앱은 색상마다 다른 볼륨의 `/app/logs/app.log`에 JSON 로그를 쓰고, `alloy`가 그 파일을 읽는다. 감사 로그의 클라이언트 IP는 가려서 보내므로 원본은 VM에서 확인한다. 표준 출력에만 남는 JVM 종료 메시지(OOM 등)는 `docker compose logs`로 확인한다.
