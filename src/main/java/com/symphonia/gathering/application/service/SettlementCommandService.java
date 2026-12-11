@@ -89,19 +89,25 @@ public class SettlementCommandService
     // 파기 시각이 지난 모임은 물리 삭제 전이라도 찾지 못한 것으로 본다. 삭제 뒤의 응답과 같게 하기 위해서다.
     // 모임 행을 잠가 참여자의 철회와 모임장의 참여자 제거와 차례로 처리한다.
     // 잠그지 않으면 철회와 동시에 기록된 정산 건이 익명화한 참여자를 가리킬 수 있다.
+    // 잠금을 기다리는 동안 파기 시각이 지날 수 있으므로, 잠금을 얻은 뒤 시각을 다시 읽어 한 번 더 검사한다.
+    // 지난 모임의 정산 건을 저장하면 바뀐 시각이 파기 계산에 들어가 파기가 늦어진다.
     private Gathering findManagedGathering(Long gatheringId, Long memberId, LocalDateTime now) {
-        gatheringRetentionRepository
-                .findByGatheringId(gatheringId)
-                .filter(retention -> !retention.isExpired(now))
-                .orElseThrow(GatheringNotFoundException::new);
-
+        validateRetained(gatheringId, now);
         Gathering gathering =
                 gatheringRepository
                         .findByIdForUpdate(gatheringId)
                         .orElseThrow(GatheringNotFoundException::new);
+        validateRetained(gatheringId, LocalDateTime.now(clock));
         GatheringPolicy.validateHost(gathering.getHostMemberId(), memberId);
 
         return gathering;
+    }
+
+    private void validateRetained(Long gatheringId, LocalDateTime now) {
+        gatheringRetentionRepository
+                .findByGatheringId(gatheringId)
+                .filter(retention -> !retention.isExpired(now))
+                .orElseThrow(GatheringNotFoundException::new);
     }
 
     private SettlementResult recordNew(

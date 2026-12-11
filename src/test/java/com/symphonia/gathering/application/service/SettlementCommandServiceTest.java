@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 
 import com.symphonia.UnitTest;
@@ -1101,6 +1102,32 @@ class SettlementCommandServiceTest extends UnitTest {
         }
 
         @Nested
+        @DisplayName("모임 행 잠금을 기다리는 동안 파기 시각이 지난 경우")
+        class WhenGatheringExpiredWhileWaitingForLock {
+
+            @Test
+            @DisplayName("잠금을 얻은 뒤의 시각으로 검사해 예외를 던지고 정산 건을 읽지 않는다")
+            void shouldThrowGatheringNotFoundException() {
+                // given
+                givenRetention(GatheringRetentionFixture.ABOUT_TO_EXPIRE);
+                given(gatheringRepository.findByIdForUpdate(GATHERING_ID))
+                        .willReturn(
+                                Optional.of(
+                                        gathering(
+                                                OPEN_PERIOD_OPENED_AT,
+                                                ParticipantFixture.createWithIds(
+                                                        PARTICIPANT_IDS))));
+                givenClockReadings(NOW, NOW.plusSeconds(1));
+                UpdateSettlementCommand command = command();
+
+                // when & then
+                assertThatThrownBy(() -> settlementCommandService.update(command))
+                        .isInstanceOf(GatheringNotFoundException.class);
+                then(settlementRepository).shouldHaveNoInteractions();
+            }
+        }
+
+        @Nested
         @DisplayName("모임을 만든 지 48시간이 된 경우")
         class WhenRecordingPeriodClosed {
 
@@ -1629,13 +1656,27 @@ class SettlementCommandServiceTest extends UnitTest {
         Clock clock =
                 Clock.fixed(
                         now.atZone(TimeConfig.SERVICE_ZONE).toInstant(), TimeConfig.SERVICE_ZONE);
-        settlementCommandService =
-                new SettlementCommandService(
-                        gatheringRepository,
-                        gatheringRetentionRepository,
-                        settlementRepository,
-                        eventPublisher,
-                        clock);
+        settlementCommandService = serviceOf(clock);
+    }
+
+    // 첫 번째 시각은 서비스가 맨 처음 읽는 시각이고, 두 번째 시각은 모임 행 잠금을 얻은 뒤 다시 읽는 시각이다.
+    private void givenClockReadings(LocalDateTime first, LocalDateTime second) {
+        Clock clock = mock(Clock.class);
+        given(clock.getZone()).willReturn(TimeConfig.SERVICE_ZONE);
+        given(clock.instant())
+                .willReturn(
+                        first.atZone(TimeConfig.SERVICE_ZONE).toInstant(),
+                        second.atZone(TimeConfig.SERVICE_ZONE).toInstant());
+        settlementCommandService = serviceOf(clock);
+    }
+
+    private SettlementCommandService serviceOf(Clock clock) {
+        return new SettlementCommandService(
+                gatheringRepository,
+                gatheringRetentionRepository,
+                settlementRepository,
+                eventPublisher,
+                clock);
     }
 
     private void thenSettlementNotSaved() {
