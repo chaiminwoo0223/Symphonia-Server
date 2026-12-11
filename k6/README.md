@@ -50,7 +50,7 @@ k6 run --summary-export=k6/results/recommend-baseline.json k6/recommend.js
 | 지표 | 기준 | 비고 |
 |---|---|---|
 | `http_req_failed` | `rate < 1%` | |
-| `http_req_duration` | `p(95) < 300ms`, `p(99) < 800ms` | 첫 로컬 실행 결과를 보고 재조정한다 |
+| `http_req_duration` | `p(95) < 300ms`, `p(99) < 800ms` | 목표값이다. dev 측정값은 아직 미달이다 |
 | `empty_recommendation_rate` | `rate < 5%` | 200 응답이면서 추천 결과가 비어 있는 비율(커스텀 지표) |
 
 ## 모임 참여와 분담금 조회 (`gathering.js`)
@@ -94,7 +94,7 @@ k6 run -e BASE_URL=https://dev.symphonia.example.com -e JWT_SECRET="$JWT_SECRET"
 | 지표 | 기준 | 비고 |
 |---|---|---|
 | `http_req_failed` | `rate < 1%` | 201, 400, 200 밖의 응답(5xx 등)만 센다 |
-| `http_req_duration{expected_response:true}` | `p(95) < 1000ms`, `p(99) < 2000ms` | 측정 전 잠정값이다. 첫 dev 실행 결과를 보고 재조정한다 |
+| `http_req_duration{expected_response:true}` | `p(95) < 1000ms`, `p(99) < 2000ms` | 목표값이다. dev 측정값은 아직 미달이다 |
 | `http_req_duration{status:201}` | `p(95) < 1000ms` | 참여에 성공한 요청만 본다. 남은 자리가 5개라 표본이 적으므로 최댓값에 가깝다 |
 | `dropped_iterations` | `count == 0` | VU가 모자라 도착한 요청이 빠지면 측정을 실패로 본다 |
 | `participants_within_limit` | `rate == 1` | 참여자가 20명을 넘지 않는다 |
@@ -107,7 +107,7 @@ k6 run -e BASE_URL=https://dev.symphonia.example.com -e JWT_SECRET="$JWT_SECRET"
 
 - 앱의 검증 코드는 그대로다. 서명, `iss`, `aud`, `exp`를 운영과 같은 코드가 검사한다. 바뀌는 것은 공개 키를 읽는 주소(`GOOGLE_JWKS_URI`) 하나뿐이다. 운영 코드에 검증을 건너뛰는 경로는 없다.
 - `k6/test-jwks.sh`가 임시 RSA 키(`private.pem`)와 JWKS(`public/jwks.json`)를 만든다. `k6/lib/google-id-token.js`가 `private.pem`으로 RS256 서명한 토큰을 만들고, `name`과 `email` 클레임도 담는다. 앱이 둘이 비어 있으면 거절하기 때문이다.
-- 확인한 k6 버전은 2.3.0이다. 스크립트 안에서 `crypto.subtle`로 서명하고 `setup`과 시나리오 함수가 `async`다.
+- 확인한 k6 버전은 2.3.0과 2.4.0이다. 스크립트 안에서 `crypto.subtle`로 서명하고 `setup`과 시나리오 함수가 `async`다.
 - `GOOGLE_JWKS_URI`는 dev의 부하 테스트에서만 쓴다. prod에는 설정하지 않는다.
 
 로컬 서버로 실행하려면 JWKS를 만들어 서빙하고, 서버가 그 주소를 읽게 한 뒤 스크립트에 키 파일과 `aud`를 넘긴다.
@@ -145,7 +145,7 @@ export PROJECT_ID=<프로젝트 ID>
 
 ## dev 기준선
 
-2026-12-08에 이미지 `da8988d`로 처음 측정했다. 앱 VM은 `e2-small`, DB는 `db-f1-micro`(`DB_POOL_SIZE` 8), k6 VM은 `e2-standard-2`다. 이전 측정값이 없으므로 성능 개선의 근거가 아니라 다음 측정의 비교 대상이다.
+2026-12-08에 이미지 `da8988d`로 처음 측정했다. 앱 VM은 `e2-small`, DB는 `db-f1-micro`(`DB_POOL_SIZE` 8), k6 VM은 `e2-standard-2`다. 이전 측정값이 없으므로 성능 개선의 근거가 아니라 다음 측정의 비교 대상이다. 임계값은 목표값이라 이 결과에 맞춰 완화하지 않았다.
 
 | 스크립트 | 실행 | 처리량(req/s) | p95 | p99 | 오류율 |
 |---|---|---|---|---|---|
@@ -160,7 +160,7 @@ export PROJECT_ID=<프로젝트 ID>
 - 같은 스크립트도 실행마다 차이가 크다. 한 번의 결과로 개선 여부를 판단하지 않고 여러 번 실행해 비교한다. 차이의 원인은 확인하지 못했다.
 - `recommend.js`는 앱 VM CPU가 85~95%였고 DB 커넥션 8개가 모두 사용 중이었다. 같은 시간대의 Cloud SQL CPU는 약 10%였고 k6 VM CPU는 최대 11%였다. 앱 VM CPU를 병목으로 본다.
 - 스파이크는 요청 스레드 200개가 모두 사용 중이었고 커넥션 대기가 약 190건이었다. 앱 VM CPU는 50% 안팎으로 내려갔다. 상한이 찬 모임의 요청도 모임 행을 잠그고 참여자를 읽은 뒤 거절하므로, 요청이 한 줄로 처리되는 것을 원인으로 추정한다.
-- 스파이크에서 참여자는 정확히 20명이었고 5xx는 없었다. 참여 성공의 p95는 184ms였다. `dropped_iterations`는 2,930건이었다.
+- 스파이크에서 참여자는 정확히 20명이었고 5xx는 없었다. 참여 성공의 p95는 184ms였다. `dropped_iterations`는 2,930건이라 `count == 0` 기준도 넘었다. 설계한 부하가 다 걸리지 않았으므로 처리량과 응답 시간은 설계한 부하 전체의 결과가 아니다.
 - 배포 중 swap 입출력은 두 색상이 겹치는 동안과 Alloy를 다시 만들 때 잠깐 나타났고 계속되지 않았다. 부하 없이 측정했다.
 
 ## 지표 이상 판단 기준
