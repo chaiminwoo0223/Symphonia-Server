@@ -104,6 +104,7 @@
 - `server.shutdown: graceful`과 `spring.lifecycle.timeout-per-shutdown-phase: 30s`로, 종료 신호를 받으면 새 요청을 거절하고 진행 중인 요청이 끝나기를 최대 30초 기다린다. 30초 안에 끝나지 않은 요청은 기다리지 않고 종료가 계속 진행되어 끊길 수 있다.
 - Actuator는 `management.server.port`(`${MANAGEMENT_PORT:8081}`)로 앱 포트와 분리하고 `health`, `prometheus`만 노출한다. 이 포트는 `ActuatorSecurityConfig`가 인증 없이 열므로 외부에 열지 않고, 앱 포트와 같게 두지 않는다. local만 `management.server.address`를 `127.0.0.1`로 두고 dev와 prod는 방화벽으로 막는다.
 - 행 잠금 대기는 `spring.datasource.hikari.connection-init-sql`의 `SET lock_timeout = '5s'`로 제한한다. 테스트는 `application-test.yaml`에서 1초로 줄인다. 초과하면 `PessimisticLockingFailureException`이고 API는 503으로 응답한다.
+- `logServerErrorDetail: false`를 유지한다.
 - JWT, OAuth, CORS는 환경변수로 주입한다. 비밀값은 `${ENV_VAR}`, 만료 시간과 CORS는 `${ENV_VAR:기본값}`이다. `.env`는 Spring이 직접 읽지 않고 실행 환경에서 주입한다.
 
 ## 시간대와 Clock
