@@ -51,13 +51,14 @@ public class SettlementCommandService
                 .orElseGet(() -> recordNew(command, gathering, now));
     }
 
+    // 수정은 기록 기간이 지나도 파기 시각 전까지 할 수 있다.
+    // 기간 뒤에 취소한 정산 건은 다시 기록할 수 없어, 수정까지 막으면 틀린 금액을 바로잡을 수 없기 때문이다.
     @Override
     public SettlementResult update(UpdateSettlementCommand command) {
         LocalDateTime now = LocalDateTime.now(clock);
         Gathering gathering = findManagedGathering(command.gatheringId(), command.memberId(), now);
         Settlement settlement = findSettlement(command.settlementId(), gathering.getId());
 
-        SettlementPolicy.validateRecordable(gathering.getRecordingClosesAt(), now);
         SettlementPolicy.validateGatheringRound(gathering.hasRound(command.roundId()));
         SettlementPolicy.validateGatheringParticipants(
                 gathering.hasParticipants(command.participantIds()));

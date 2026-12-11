@@ -73,7 +73,7 @@ public record GatheringRetention(
         return settlements.stream().noneMatch(Settlement::hasUnpaidShares);
     }
 
-    // 기록 기간이 끝난 시각에서 시작해, 분담금 상태를 바꾼 시각과 정산 건을 취소한 시각 중 더 늦은 시각으로 바꿔 간다.
+    // 기록 기간이 끝난 시각에서 시작해, 정산 건이 마지막으로 바뀐 시각이 더 늦으면 그 시각으로 바꿔 간다.
     // 기록 기간 안에는 정산 건이 더 들어올 수 있고, 정산 건이 없는 모임도 기록 기간이 끝나면 더 쓸 일이 없기 때문이다.
     private static LocalDateTime lastChangedAt(
             LocalDateTime recordingClosesAt, List<Settlement> settlements) {
