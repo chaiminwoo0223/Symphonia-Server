@@ -56,7 +56,7 @@ export const options = {
             ],
         },
     },
-    // 임계값은 첫 dev 실행 결과를 보고 재조정한다.
+    // 임계값은 목표값이다. 측정값이 넘어도 완화하지 않는다.
     thresholds: {
         http_req_failed: ['rate<0.01'],
         'http_req_duration{expected_response:true}': ['p(95)<1000', 'p(99)<2000'],
