@@ -6,6 +6,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import com.symphonia.UnitTest;
+import com.symphonia.common.exception.BusinessException;
+import com.symphonia.common.exception.error.CommonErrorCode;
 import java.util.Optional;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.BeforeEach;
@@ -111,6 +113,34 @@ class AuditAspectTest extends UnitTest {
         }
 
         @Nested
+        @DisplayName("대상 메서드가 BusinessException을 던진 경우")
+        class WhenTargetMethodThrowsBusinessException {
+            private final BusinessException exception =
+                    new BusinessException(CommonErrorCode.INVALID_REQUEST) {};
+
+            @BeforeEach
+            void setUp() throws Throwable {
+                given(joinPoint.proceed()).willThrow(exception);
+                given(actorIdResolver.resolve()).willReturn(Optional.empty());
+            }
+
+            @Test
+            @DisplayName("에러 코드의 고정 메시지를 detail로 남긴다")
+            void shouldRecordErrorCodeMessageWhenBusinessException() {
+                // when & then
+                assertThatThrownBy(() -> auditAspect.audit(joinPoint, audited)).isSameAs(exception);
+                then(auditLogRecorder)
+                        .should()
+                        .record(
+                                AuditAction.LOGIN,
+                                false,
+                                IP,
+                                null,
+                                CommonErrorCode.INVALID_REQUEST.getMessage());
+            }
+        }
+
+        @Nested
         @DisplayName("대상 메서드가 예외를 던진 경우")
         class WhenTargetMethodThrows {
             private final RuntimeException exception = new RuntimeException("실패 원인");
@@ -122,13 +152,13 @@ class AuditAspectTest extends UnitTest {
             }
 
             @Test
-            @DisplayName("ActorIdResolver로 actorId를 채워 실패 감사 로그를 남기고 예외를 그대로 전파한다")
+            @DisplayName("ActorIdResolver로 actorId를 채우고 예외 종류만 남긴 실패 감사 로그를 기록한 뒤 예외를 그대로 전파한다")
             void shouldRecordFailureAndPropagateException() {
                 // when & then
                 assertThatThrownBy(() -> auditAspect.audit(joinPoint, audited)).isSameAs(exception);
                 then(auditLogRecorder)
                         .should()
-                        .record(AuditAction.LOGIN, false, IP, null, exception.getMessage());
+                        .record(AuditAction.LOGIN, false, IP, null, "RuntimeException");
             }
         }
     }
