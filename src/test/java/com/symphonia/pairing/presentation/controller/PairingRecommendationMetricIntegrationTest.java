@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,13 +35,14 @@ class PairingRecommendationMetricIntegrationTest extends IntegrationTest {
             double countBefore = recommendedCount();
 
             // when
-            mockMvc.perform(
+            ResultActions response =
+                    mockMvc.perform(
                             get("/api/v1/pairings/recommendations")
                                     .param("relationshipType", "FRIEND")
-                                    .param("isAdultConfirmed", "true"))
-                    .andExpect(status().isOk());
+                                    .param("isAdultConfirmed", "true"));
 
             // then: 지표는 컨텍스트를 같이 쓰는 테스트와 누적되므로 늘어난 만큼만 본다
+            response.andExpect(status().isOk());
             assertThat(recommendedCount() - countBefore).isEqualTo(1);
         }
     }

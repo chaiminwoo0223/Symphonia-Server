@@ -64,7 +64,7 @@ class GetCatalogServiceTest extends UnitTest {
 
             @Test
             @DisplayName("상한이 Double.MAX_VALUE면 모든 음료를 반환한다")
-            void shouldReturnAllDrinksWhenMaxAbvIsUnlimited() {
+            void shouldNotFilterDrinksWhenMaxAbvIsUnlimited() {
                 // given
                 given(catalogCache.find()).willReturn(Optional.of(catalog()));
 

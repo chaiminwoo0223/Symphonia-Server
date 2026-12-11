@@ -63,8 +63,8 @@ class RecommendPairingServiceTest extends UnitTest {
     @Mock private GetCatalogReferencesUseCase getCatalogReferencesUseCase;
     @Mock private ApplicationEventPublisher eventPublisher;
 
-    // 카탈로그와 피드백 조회는 실제 GetCatalogService와 PairingFeedbackQueryService에 맡긴다. 그래서 Repository 스텁만으로
-    // 두 상태를 준비한다.
+    // 카탈로그와 피드백 조회는 실제 GetCatalogService와 PairingFeedbackQueryService에 맡긴다.
+    // 그래서 Repository 스텁만으로 두 상태를 준비한다.
     @BeforeEach
     void setUp() {
         recommendPairingService =
