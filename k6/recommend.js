@@ -72,7 +72,7 @@ function pickSome(values, maxCount) {
     return shuffled.slice(0, count);
 }
 
-function buildQueryString() {
+export function buildQueryString() {
     const params = [];
     params.push(`relationshipType=${pickOne(RELATIONSHIP_TYPES)}`);
     const moodType = pickOne(MOOD_TYPES);

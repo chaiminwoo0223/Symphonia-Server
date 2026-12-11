@@ -49,7 +49,7 @@ export const options = {
     },
 };
 
-function signAccessToken() {
+export function signAccessToken() {
     const header = encoding.b64encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'rawurl');
     const now = Math.floor(Date.now() / 1000);
     const payload = encoding.b64encode(
@@ -65,11 +65,11 @@ function named(params, name) {
     return Object.assign({}, params, { tags: { name } });
 }
 
-function jsonHeaders(extraHeaders) {
+export function jsonHeaders(extraHeaders) {
     return { headers: Object.assign({ 'Content-Type': 'application/json' }, extraHeaders) };
 }
 
-function dataOf(response, expectedStatus, step) {
+export function dataOf(response, expectedStatus, step) {
     if (response.status !== expectedStatus) {
         fail(`${step} 실패: ${response.status} ${response.body}`);
     }
@@ -77,7 +77,7 @@ function dataOf(response, expectedStatus, step) {
 }
 
 // 모임 열기와 정산 건 기록 요청마다 새 요청 id가 필요하다. 요청 id의 형식만 UUID라 난수로 만든 v4 형식을 쓴다.
-function uuidV4() {
+export function uuidV4() {
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
         const random = Math.floor(Math.random() * 16);
         return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
@@ -90,7 +90,7 @@ function phoneNumberOf(sequence) {
 }
 
 // 참여자마다 다른 구글 계정(sub)의 ID 토큰을 보낸다. 서명은 k6/lib/google-id-token.js를 참고한다.
-async function joinGathering(joinToken, consentVersion, sequence) {
+export async function joinGathering(joinToken, consentVersion, sequence) {
     const googleIdToken = await signGoogleIdToken(`k6-participant-${sequence}`);
 
     return http.post(
