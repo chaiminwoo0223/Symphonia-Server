@@ -110,13 +110,3 @@ Testcontainers가 PostgreSQL과 Redis 컨테이너를 띄우므로 Docker가 실
 ## 📚 Wiki
 
 서비스와 설계에 대한 상세 내용은 [**Wiki**](https://github.com/chaiminwoo0223/Symphonia-Server/wiki)를 참고하세요.
-
-- [아키텍처](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/아키텍처): 도메인 구성, 계층, 트랜잭션, 이벤트
-- [API 설계](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/API-설계): 인증 헤더, 응답 형식, 에러 코드, 엔드포인트
-- [모임과 정산](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/모임과-정산): 정산 흐름, 분담금 상태, 동시성
-- [알림](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/알림): 알림 종류, 발송 실패 처리, 기기 토큰
-- [페어링 추천](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/페어링-추천): 점수 계산과 피드백 집계
-- [배포](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/배포): 블루그린 배포, 실패 대응, 되돌리기, 마이그레이션 호환
-- [모니터링](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/모니터링): 지표 수집, 서비스 지표, 대시보드
-- [협업 규칙](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/협업-규칙): 브랜치, 커밋, 리뷰, CI/CD
-- [테스트와 성능](https://github.com/chaiminwoo0223/Symphonia-Server/wiki/테스트와-성능): 테스트 전략과 성능 개선 기록
