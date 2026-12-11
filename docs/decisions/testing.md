@@ -4,7 +4,9 @@
 
 ## catalog를 실제로 조립한 PairingQueryServiceTest
 
-**(2026-10-27 결정, 이슈 #140)**: `PairingQueryServiceTest`는 `GetCatalogUseCase`를 mock하지 않는다. mock Repository를 넣은 실제 `CatalogQueryService`로 `@BeforeEach`에서 SUT를 조립한다. 추천 테스트는 Repository 스텁으로 카탈로그 상태를 준비한다. 이 스텁은 헬퍼 메서드와 연속 반환에 흩어져 있어서 UseCase 스텁으로 옮기면 기존 테스트를 대부분 고쳐야 한다. catalog 분리는 동작을 바꾸지 않는 리팩터링이라 기존 테스트를 그대로 두어 안전망으로 썼다. `CatalogQueryService`는 Repository 결과를 `CatalogResult`로 옮기기만 해서, 함께 실행해도 검증 대상이 흐려지지 않는다. `CatalogQueryService` 자체는 `CatalogQueryServiceTest`가 검증한다.
+**(2026-10-27 결정, 이슈 #140)**: `PairingQueryServiceTest`는 `GetCatalogUseCase`를 mock하지 않는다. mock Repository를 넣은 실제 `CatalogQueryService`로 `@BeforeEach`에서 SUT를 조립한다(#257에서 변경). 추천 테스트는 Repository 스텁으로 카탈로그 상태를 준비한다. 이 스텁은 헬퍼 메서드와 연속 반환에 흩어져 있어서 UseCase 스텁으로 옮기면 기존 테스트를 대부분 고쳐야 한다. catalog 분리는 동작을 바꾸지 않는 리팩터링이라 기존 테스트를 그대로 두어 안전망으로 썼다. `CatalogQueryService`는 Repository 결과를 `CatalogResult`로 옮기기만 해서, 함께 실행해도 검증 대상이 흐려지지 않는다. `CatalogQueryService` 자체는 `CatalogQueryServiceTest`가 검증한다(#257에서 변경).
+
+**(2026-12-12 결정, 이슈 #257)**: `RecommendPairingServiceTest`는 `GetCatalogUseCase`와 `GetRecommendationFeedbackUseCase`를 mock하지 않고, 실제 `GetCatalogService`와 `PairingFeedbackQueryService`로 SUT를 조립한다. 추천 테스트의 Repository 스텁과 골든 세트를 그대로 쓰기 위해서다.
 
 ## 복수 표기
 

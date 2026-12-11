@@ -39,9 +39,11 @@
 **이벤트 컨벤션**:
 - 네이밍: `<Entity><과거분사>Event` (예: `MemberDeletedEvent`). 순수 도메인 개념(ID 등)뿐 아니라 구독 측이 필요로 하는 요청 컨텍스트(accessToken, ip 등)도 담을 수 있다 — 이벤트는 "구독자에게 필요한 계약"이지, 발행 도메인의 순수 도메인 모델 그 자체는 아니다. 다만 그 컨텍스트가 여러 필드로 늘어나 이벤트의 성격이 모호해지면 그 시점에 페이로드 축소를 재검토한다.
 - 정의 위치: 발행하는 도메인의 `application.event` 패키지 (`domain`이 아니다 — `domain`은 프레임워크는 물론, accessToken처럼 다른 도메인/기술 맥락에 속하는 개념도 알지 못해야 한다).
-- 발행 위치: 트랜잭션 경계를 가진 `@CommandService` 구현체 내부에서 `ApplicationEventPublisher.publishEvent(...)`로 발행한다 (필드 주입). 전환 지표 이벤트는 `@QueryService`에서도 발행한다(#205에서 변경). 트랜잭션 밖(Controller 등)에서 발행하면 `AFTER_COMMIT` 리스너가 걸리지 않는다.
+- 발행 위치: 트랜잭션 경계를 가진 `@CommandService` 구현체 내부에서 `ApplicationEventPublisher.publishEvent(...)`로 발행한다 (필드 주입). 전환 지표 이벤트는 `@QueryService`에서도 발행한다(#205에서 변경)(#257에서 변경). 트랜잭션 밖(Controller 등)에서 발행하면 `AFTER_COMMIT` 리스너가 걸리지 않는다.
 - 구독 위치: 구독하는 도메인의 `application.listener` 패키지에 `@Component` 클래스를 두고 `@TransactionalEventListener(phase = AFTER_COMMIT)` 메서드로 구독한다. 같은 DB를 바꾸고 원본과 함께 롤백돼야 하는 후속 처리는 `BEFORE_COMMIT`으로 구독한다(#201에서 추가). 리스너는 대상 도메인의 `*UseCase`를 직접 의존해 위임만 하고, 그 안에 비즈니스 로직을 직접 작성하지 않는다 (`@Component`는 기술적 wiring 전용이라는 기존 원칙과 동일). 전환 지표 리스너는 `application.recorder` 인터페이스에 위임한다(#205에서 변경).
 - 공유 마커 인터페이스나 베이스 클래스(`common.event` 등)는 두지 않는다. Spring의 `ApplicationEventPublisher`/`@TransactionalEventListener`는 특정 타입을 요구하지 않고, 이벤트가 아직 소수라 공유 추상화를 선제적으로 둘 근거가 없다 (YAGNI). 이벤트 종류가 늘어 정말 공통 로직(로깅, 재시도 등)이 필요해지는 시점에 재검토한다.
+
+**(2026-12-12 결정, 이슈 #257)**: 추천 지표 이벤트는 트랜잭션 없는 `RecommendPairingService`에서 발행하고, 리스너에 `fallbackExecution = true`를 둔다. 트랜잭션이 없으면 `AFTER_COMMIT` 리스너가 걸리지 않아 지표가 오류 없이 0이 되기 때문이다. 피드백 조회 서비스에서 발행하는 안은 추천이 끝나기 전에 세어 택하지 않았다.
 
 ## 외부 호출과 트랜잭션
 
