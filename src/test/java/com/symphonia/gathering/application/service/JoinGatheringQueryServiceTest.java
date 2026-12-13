@@ -1,11 +1,8 @@
 package com.symphonia.gathering.application.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.mockito.Mockito.never;
 
 import com.symphonia.UnitTest;
 import com.symphonia.gathering.application.dto.query.VerifyGatheringJoinableQuery;
@@ -33,6 +30,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -83,18 +81,22 @@ class JoinGatheringQueryServiceTest extends UnitTest {
         class WhenJoinable {
 
             @Test
-            @DisplayName("닫히기 1초 전의 19명 모임을 통과시키고, 모임 행을 잠그거나 저장하지 않는다")
-            void shouldPassWithoutLockingGathering() {
+            @DisplayName("참여자가 19명이면 모임과 참여자를 읽지 않고 통과시킨다")
+            void shouldPassWithoutReadingGatheringWhenRoomLeft() {
                 // given
-                givenJoinableGathering(participantsOf(GatheringPolicy.MAX_PARTICIPANT_COUNT - 1));
+                given(gatheringJoinTokenRepository.findGatheringIdByValue(JOIN_TOKEN))
+                        .willReturn(Optional.of(GATHERING_ID));
+                givenParticipantCount(GatheringPolicy.MAX_PARTICIPANT_COUNT - 1);
                 VerifyGatheringJoinableQuery query = query(GatheringPolicy.CONSENT_VERSION);
 
                 // when
                 joinGatheringQueryService.verify(query);
 
                 // then
-                then(gatheringRepository).should(never()).findByIdForUpdate(anyLong());
-                then(gatheringRepository).should(never()).save(any(Gathering.class));
+                then(gatheringRepository).should().countParticipants(GATHERING_ID);
+                then(gatheringRepository).shouldHaveNoMoreInteractions();
+                then(gatheringRetentionRepository).shouldHaveNoInteractions();
+                then(participantGoogleSubjectRepository).shouldHaveNoInteractions();
             }
         }
 
@@ -122,18 +124,20 @@ class JoinGatheringQueryServiceTest extends UnitTest {
         class WhenGatheringExpired {
 
             @Test
-            @DisplayName("물리 삭제 전이라도 참여 토큰을 찾지 못한 예외를 던지고 모임을 읽지 않는다")
+            @DisplayName("상한이 찬 모임이어도 물리 삭제 전에 참여 토큰을 찾지 못한 예외를 던지고 모임을 읽지 않는다")
             void shouldThrowJoinTokenNotFoundException() {
                 // given
                 given(gatheringJoinTokenRepository.findGatheringIdByValue(JOIN_TOKEN))
                         .willReturn(Optional.of(GATHERING_ID));
+                givenParticipantCount(GatheringPolicy.MAX_PARTICIPANT_COUNT);
                 givenRetention(GatheringRetentionFixture.EXPIRED);
                 VerifyGatheringJoinableQuery query = query(GatheringPolicy.CONSENT_VERSION);
 
                 // when & then
                 assertThatThrownBy(() -> joinGatheringQueryService.verify(query))
                         .isInstanceOf(JoinTokenNotFoundException.class);
-                then(gatheringRepository).shouldHaveNoInteractions();
+                then(gatheringRepository).should().countParticipants(GATHERING_ID);
+                then(gatheringRepository).shouldHaveNoMoreInteractions();
                 then(participantGoogleSubjectRepository).shouldHaveNoInteractions();
             }
         }
@@ -148,6 +152,7 @@ class JoinGatheringQueryServiceTest extends UnitTest {
                 // given
                 given(gatheringJoinTokenRepository.findGatheringIdByValue(JOIN_TOKEN))
                         .willReturn(Optional.of(GATHERING_ID));
+                givenParticipantCount(GatheringPolicy.MAX_PARTICIPANT_COUNT);
                 givenRetention(GatheringRetentionFixture.RETAINED);
                 given(gatheringRepository.findById(GATHERING_ID)).willReturn(Optional.empty());
                 VerifyGatheringJoinableQuery query = query(GatheringPolicy.CONSENT_VERSION);
@@ -168,7 +173,9 @@ class JoinGatheringQueryServiceTest extends UnitTest {
                 // given
                 givenGathering(
                         GatheringFixture.FRIDAY_DINNER.createWithIdAndOpenedAt(
-                                GATHERING_ID, CLOSED_PERIOD_OPENED_AT));
+                                GATHERING_ID,
+                                CLOSED_PERIOD_OPENED_AT,
+                                participantsOf(GatheringPolicy.MAX_PARTICIPANT_COUNT)));
                 VerifyGatheringJoinableQuery query = query(GatheringPolicy.CONSENT_VERSION);
 
                 // when & then
@@ -185,7 +192,7 @@ class JoinGatheringQueryServiceTest extends UnitTest {
             @DisplayName("예외를 던진다")
             void shouldThrowConsentRequiredException() {
                 // given
-                givenJoinableGathering(List.of());
+                givenJoinableGathering(participantsOf(GatheringPolicy.MAX_PARTICIPANT_COUNT));
                 VerifyGatheringJoinableQuery query = query(false, GatheringPolicy.CONSENT_VERSION);
 
                 // when & then
@@ -202,7 +209,7 @@ class JoinGatheringQueryServiceTest extends UnitTest {
             @DisplayName("예외를 던진다")
             void shouldThrowOutdatedConsentVersionException() {
                 // given
-                givenJoinableGathering(List.of());
+                givenJoinableGathering(participantsOf(GatheringPolicy.MAX_PARTICIPANT_COUNT));
                 VerifyGatheringJoinableQuery query = query("2000-01-01");
 
                 // when & then
@@ -219,7 +226,7 @@ class JoinGatheringQueryServiceTest extends UnitTest {
             @DisplayName("다른 휴대폰이어도 중복으로 보고 예외를 던진다")
             void shouldThrowParticipantAlreadyJoinedException() {
                 // given
-                givenJoinableGathering(List.of());
+                givenJoinableGathering(participantsOf(GatheringPolicy.MAX_PARTICIPANT_COUNT));
                 given(participantGoogleSubjectRepository.exists(GATHERING_ID, GOOGLE_SUBJECT))
                         .willReturn(true);
                 VerifyGatheringJoinableQuery query = query(GatheringPolicy.CONSENT_VERSION);
@@ -239,7 +246,13 @@ class JoinGatheringQueryServiceTest extends UnitTest {
             void shouldThrowParticipantPhoneNumberAlreadyUsedException() {
                 // given
                 givenJoinableGathering(
-                        List.of(ParticipantFixture.KIM.createWithId(PARTICIPANT_ID)));
+                        Stream.concat(
+                                        Stream.of(
+                                                ParticipantFixture.KIM.createWithId(
+                                                        PARTICIPANT_ID)),
+                                        participantsOf(GatheringPolicy.MAX_PARTICIPANT_COUNT - 1)
+                                                .stream())
+                                .toList());
                 VerifyGatheringJoinableQuery query = query(GatheringPolicy.CONSENT_VERSION);
 
                 // when & then
@@ -249,7 +262,7 @@ class JoinGatheringQueryServiceTest extends UnitTest {
         }
 
         @Nested
-        @DisplayName("참여자가 이미 20명인 경우")
+        @DisplayName("참여자가 이미 20명이고 다른 거절 사유가 없는 경우")
         class WhenParticipantCountAtLimit {
 
             @Test
@@ -294,9 +307,14 @@ class JoinGatheringQueryServiceTest extends UnitTest {
         private void givenGathering(Gathering gathering) {
             given(gatheringJoinTokenRepository.findGatheringIdByValue(JOIN_TOKEN))
                     .willReturn(Optional.of(GATHERING_ID));
+            givenParticipantCount(gathering.getParticipants().size());
             givenRetention(GatheringRetentionFixture.RETAINED);
             given(gatheringRepository.findById(GATHERING_ID)).willReturn(Optional.of(gathering));
         }
+    }
+
+    private void givenParticipantCount(int count) {
+        given(gatheringRepository.countParticipants(GATHERING_ID)).willReturn(count);
     }
 
     private void givenRetention(GatheringRetentionFixture retention) {

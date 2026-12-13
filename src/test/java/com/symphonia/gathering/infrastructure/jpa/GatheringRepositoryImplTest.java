@@ -1047,6 +1047,32 @@ class GatheringRepositoryImplTest extends RepositoryTest {
     }
 
     @Nested
+    @DisplayName("countParticipants 메서드는")
+    class CountParticipants {
+
+        @Test
+        @DisplayName("익명화한 참여자를 빼고 센다")
+        void shouldExcludeAnonymizedParticipant() {
+            // given
+            Gathering gathering =
+                    gatheringRepository.save(
+                            GatheringFixture.FRIDAY_DINNER.createWithParticipants(
+                                    List.of(
+                                            ParticipantFixture.KIM.create(),
+                                            ParticipantFixture.LEE.create())));
+            gatheringRepository.anonymizeParticipant(
+                    gathering.getParticipants().get(0).getId(), WITHDRAWN_AT);
+            clearPersistenceContext();
+
+            // when
+            int count = gatheringRepository.countParticipants(gathering.getId());
+
+            // then
+            assertThat(count).isEqualTo(1);
+        }
+    }
+
+    @Nested
     @DisplayName("anonymizeParticipant 메서드는")
     class AnonymizeParticipant {
 
