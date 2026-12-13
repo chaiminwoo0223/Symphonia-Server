@@ -413,7 +413,7 @@ class GatheringRepositoryImplTest extends RepositoryTest {
 
     @Nested
     @DisplayName("findAllSettleableClosingBetween 메서드는")
-    class FindAllUnsettledClosingBetween {
+    class FindAllSettleableClosingBetween {
 
         private static final LocalDateTime FROM = LocalDateTime.of(2026, 12, 5, 12, 0);
         private static final LocalDateTime TO = FROM.plusHours(24);
