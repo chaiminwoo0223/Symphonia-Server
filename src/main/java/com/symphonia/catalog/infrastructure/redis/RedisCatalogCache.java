@@ -97,35 +97,36 @@ public class RedisCatalogCache implements CatalogCache {
         return DigestUtils.md5DigestAsHex(json.getBytes(StandardCharsets.UTF_8));
     }
 
-    // 버전이 직전에 읽은 것과 같으면 값을 받지 않는다. 다르거나 처음이면 버전과 값을 한 명령으로 함께 읽는다.
-    // 값이 JSON null이면 null을 돌려주고, 이 경우 map이 빈 Optional로 만든다.
+    // 버전이 직전에 읽은 것과 같으면 값을 받지 않는다. 다르거나 처음이면 다시 읽는다.
     private Optional<CatalogResult> read() {
         HashOperations<String, String, String> hash = redisTemplate.opsForHash();
-        LastRead last = lastRead;
-        if (last != null && last.version().equals(hash.get(KEY, VERSION_FIELD))) {
-            return Optional.of(last.catalog());
-        }
+
+        return Optional.ofNullable(lastRead)
+                .filter(last -> last.version().equals(hash.get(KEY, VERSION_FIELD)))
+                .map(LastRead::catalog)
+                .or(() -> reload(hash));
+    }
+
+    // 버전과 값을 한 명령으로 함께 읽는다. 값이 JSON null이면 map이 빈 Optional로 만든다.
+    private Optional<CatalogResult> reload(HashOperations<String, String, String> hash) {
         List<String> fields = hash.multiGet(KEY, List.of(VERSION_FIELD, CATALOG_FIELD));
         String version = fields.get(0);
 
-        return Optional.ofNullable(fields.get(1)).map(json -> toCatalog(version, json));
+        return Optional.ofNullable(fields.get(1))
+                .map(json -> jsonMapper.readValue(json, CatalogResult.class))
+                .map(catalog -> remember(version, catalog));
     }
 
-    private CatalogResult toCatalog(String version, String json) {
-        CatalogResult catalog = jsonMapper.readValue(json, CatalogResult.class);
-        if (version != null && catalog != null) {
-            lastRead = new LastRead(version, catalog);
-        }
+    // 버전이 없는 값은 다음 조회에서 비교할 수 없어 기억하지 않는다.
+    private CatalogResult remember(String version, CatalogResult catalog) {
+        Optional.ofNullable(version)
+                .ifPresent(present -> lastRead = new LastRead(present, catalog));
 
         return catalog;
     }
 
     private void countLookup(Optional<CatalogResult> catalog) {
-        if (catalog.isPresent()) {
-            hitCounter.increment();
-            return;
-        }
-        missCounter.increment();
+        catalog.ifPresentOrElse(_ -> hitCounter.increment(), missCounter::increment);
     }
 
     private record LastRead(String version, CatalogResult catalog) {}
