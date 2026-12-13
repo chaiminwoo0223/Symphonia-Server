@@ -1,5 +1,6 @@
 // gathering 도메인에서 모임 참여(POST /api/v1/participants)와 분담금 조회(GET /api/v1/shares)를 동시에 요청하는 K6 스크립트다.
 // 두 API 모두 모임을 읽을 때 참여자 전원의 이름과 휴대폰을 복호화하므로, 참여자가 늘어나는 동안의 응답 시간을 측정한다(#125).
+// 개선 전후를 비교할 수 있게 두 요청 모두 앱이 포화하지 않는 고정 요청률로 보낸다(#263).
 // 모임 열기는 회원 JWT가 필요하다. 로그인은 소셜 SDK 토큰이 있어야 해서 setup에서 JWT_SECRET으로 액세스 토큰을 직접 서명한다.
 // 실행 방법은 k6/README.md를 참고한다.
 
@@ -13,30 +14,40 @@ import { signGoogleIdToken } from './lib/google-id-token.js';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const JWT_SECRET = __ENV.JWT_SECRET;
 
+// 초당 도착하는 요청 수다. 앱이 포화하지 않는 값이어야 응답 시간이 대기 시간에 가려지지 않는다.
+const JOIN_RATE = Number(__ENV.JOIN_RATE || 5);
+const SHARES_RATE = Number(__ENV.SHARES_RATE || 50);
+const DURATION_SECONDS = 60;
 // 모임 하나에 처음부터 있는 참여자 수다.
 const INITIAL_PARTICIPANT_COUNT = 10;
-// 측정하는 동안 같은 모임에 더 참여하는 인원이다. 참여가 끝나면 모임의 참여자는 상한(20명)에 이른다.
-const JOIN_COUNT = 10;
+// GatheringPolicy.MAX_PARTICIPANT_COUNT와 같은 값이다.
+const MAX_PARTICIPANT_COUNT = 20;
+// 참여를 모임마다 돌아가며 보낸다. 도착 수가 하나 더 나와도 상한을 넘지 않게 모임을 하나 더 둔다.
+const GATHERING_COUNT =
+    Math.ceil((JOIN_RATE * DURATION_SECONDS) / (MAX_PARTICIPANT_COUNT - INITIAL_PARTICIPANT_COUNT)) + 1;
 // host_member_id는 member를 FK로 참조하지 않아, 서명한 토큰의 회원 id만 있으면 모임을 열 수 있다.
 const HOST_MEMBER_ID = '1';
 
 export const options = {
     scenarios: {
-        // 참여를 1분 동안 고르게 나눠, 분담금 조회가 모두 참여자가 늘어나는 동안 일어나게 한다.
-        // 0초부터 6초 간격으로 보내므로, 1분을 채우면 60초 시점에 하나를 더 보내 모임 상한을 넘는다.
+        // 두 시나리오를 같은 시간 동안 실행해, 분담금 조회가 모두 참여자가 늘어나는 동안 일어나게 한다.
         join: {
             executor: 'constant-arrival-rate',
             exec: 'join',
-            rate: JOIN_COUNT,
-            timeUnit: '1m',
-            duration: '57s',
-            preAllocatedVUs: 5,
+            rate: JOIN_RATE,
+            timeUnit: '1s',
+            duration: `${DURATION_SECONDS}s`,
+            preAllocatedVUs: 20,
+            maxVUs: 100,
         },
         shares: {
-            executor: 'constant-vus',
+            executor: 'constant-arrival-rate',
             exec: 'getShares',
-            vus: 20,
-            duration: '1m',
+            rate: SHARES_RATE,
+            timeUnit: '1s',
+            duration: `${DURATION_SECONDS}s`,
+            preAllocatedVUs: 20,
+            maxVUs: 100,
         },
     },
     thresholds: {
@@ -45,8 +56,10 @@ export const options = {
         'http_req_duration{scenario:join}': ['p(95)<500'],
         'dropped_iterations{scenario:join}': ['count==0'],
         'http_req_duration{scenario:shares}': ['p(95)<300', 'p(99)<800'],
+        'dropped_iterations{scenario:shares}': ['count==0'],
         'checks{scenario:shares}': ['rate==1'],
     },
+    setupTimeout: '5m',
 };
 
 export function signAccessToken() {
@@ -107,12 +120,7 @@ export async function joinGathering(joinToken, consentVersion, sequence) {
 }
 
 // 모임을 열고 참여자를 채운 뒤, 모임장이 첫 참여자를 결제자로 지정해 참여자 전원의 정산 건을 기록한다.
-export async function setup() {
-    if (!JWT_SECRET) {
-        fail('JWT_SECRET 환경변수가 필요하다. k6 run -e JWT_SECRET=... 로 넘긴다.');
-    }
-
-    const hostHeaders = jsonHeaders({ Authorization: `Bearer ${signAccessToken()}` });
+async function openSettledGathering(hostHeaders, firstSequence) {
     const { gatheringId, joinToken } = dataOf(
         http.post(
             `${BASE_URL}/api/v1/gatherings`,
@@ -129,8 +137,9 @@ export async function setup() {
     );
 
     const participants = [];
-    for (let sequence = 0; sequence < INITIAL_PARTICIPANT_COUNT; sequence++) {
-        participants.push(dataOf(await joinGathering(joinToken, consentVersion, sequence), 201, '참여'));
+    for (let index = 0; index < INITIAL_PARTICIPANT_COUNT; index++) {
+        const response = await joinGathering(joinToken, consentVersion, firstSequence + index);
+        participants.push(dataOf(response, 201, '참여'));
     }
 
     const form = dataOf(
@@ -166,9 +175,29 @@ export async function setup() {
     };
 }
 
+export async function setup() {
+    if (!JWT_SECRET) {
+        fail('JWT_SECRET 환경변수가 필요하다. k6 run -e JWT_SECRET=... 로 넘긴다.');
+    }
+
+    const hostHeaders = jsonHeaders({ Authorization: `Bearer ${signAccessToken()}` });
+    const gatherings = [];
+    for (let index = 0; index < GATHERING_COUNT; index++) {
+        gatherings.push(await openSettledGathering(hostHeaders, index * INITIAL_PARTICIPANT_COUNT));
+    }
+
+    return {
+        joinTargets: gatherings.map(({ joinToken, consentVersion }) => ({ joinToken, consentVersion })),
+        linkTokens: gatherings.flatMap((gathering) => gathering.linkTokens),
+    };
+}
+
 export async function join(data) {
-    const sequence = INITIAL_PARTICIPANT_COUNT + exec.scenario.iterationInTest;
-    const response = await joinGathering(data.joinToken, data.consentVersion, sequence);
+    const iteration = exec.scenario.iterationInTest;
+    const { joinToken, consentVersion } = data.joinTargets[iteration % data.joinTargets.length];
+    // setup에서 쓴 순번 뒤의 번호를 써, 휴대폰과 구글 계정이 겹치지 않게 한다.
+    const sequence = GATHERING_COUNT * INITIAL_PARTICIPANT_COUNT + iteration;
+    const response = await joinGathering(joinToken, consentVersion, sequence);
 
     check(response, {
         '참여 상태 코드는 201이다': (res) => res.status === 201,
