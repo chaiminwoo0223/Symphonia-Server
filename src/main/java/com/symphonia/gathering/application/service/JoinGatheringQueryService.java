@@ -25,6 +25,7 @@ public class JoinGatheringQueryService implements VerifyGatheringJoinableUseCase
     private final GatheringRetentionRepository gatheringRetentionRepository;
     private final Clock clock;
 
+    // 자리가 남은 모임은 참여자 수만 세고 끝낸다. 성공하는 참여가 같은 검사를 두 번 하지 않게 하기 위해서다.
     @Override
     public void verify(VerifyGatheringJoinableQuery query) {
         LocalDateTime now = LocalDateTime.now(clock);
@@ -32,7 +33,6 @@ public class JoinGatheringQueryService implements VerifyGatheringJoinableUseCase
                 gatheringJoinTokenRepository
                         .findGatheringIdByValue(query.joinToken())
                         .orElseThrow(JoinTokenNotFoundException::new);
-        // 자리가 남은 모임은 여기서 더 읽지 않는다. 성공하는 참여가 같은 검사를 두 번 하지 않게 하기 위해서다.
         if (!GatheringPolicy.isParticipantLimitReached(
                 gatheringRepository.countParticipants(gatheringId))) {
             return;

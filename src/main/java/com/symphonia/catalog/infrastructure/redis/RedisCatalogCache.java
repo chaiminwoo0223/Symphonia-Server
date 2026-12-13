@@ -92,11 +92,6 @@ public class RedisCatalogCache implements CatalogCache {
                 .register(meterRegistry);
     }
 
-    // 버전은 내용의 해시다. 같은 내용을 다시 저장해도 버전이 같아, 읽는 쪽이 값을 다시 받지 않는다.
-    private static String versionOf(String json) {
-        return DigestUtils.md5DigestAsHex(json.getBytes(StandardCharsets.UTF_8));
-    }
-
     // 버전이 직전에 읽은 것과 같으면 값을 받지 않는다. 다르거나 처음이면 다시 읽는다.
     private Optional<CatalogResult> read() {
         HashOperations<String, String, String> hash = redisTemplate.opsForHash();
@@ -127,6 +122,11 @@ public class RedisCatalogCache implements CatalogCache {
 
     private void countLookup(Optional<CatalogResult> catalog) {
         catalog.ifPresentOrElse(_ -> hitCounter.increment(), missCounter::increment);
+    }
+
+    // 버전은 내용의 해시다. 같은 프로세스가 같은 내용을 다시 저장하면 버전이 같아, 읽는 쪽이 값을 다시 받지 않는다.
+    private static String versionOf(String json) {
+        return DigestUtils.md5DigestAsHex(json.getBytes(StandardCharsets.UTF_8));
     }
 
     private record LastRead(String version, CatalogResult catalog) {}
