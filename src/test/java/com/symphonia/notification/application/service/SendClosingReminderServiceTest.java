@@ -32,7 +32,8 @@ class SendClosingReminderServiceTest extends UnitTest {
                     "모임",
                     LocalDateTime.of(2026, 12, 6, 12, 0),
                     true,
-                    NotificationType.RECORDING_CLOSES_IN_24_HOURS);
+                    true,
+                    NotificationType.RECORDING_CLOSES_IN_12_HOURS);
     private static final ClosingReminderCommand REMINDER = ClosingReminderCommand.from(COMMAND);
 
     @InjectMocks private SendClosingReminderService service;
@@ -60,8 +61,8 @@ class SendClosingReminderServiceTest extends UnitTest {
         }
 
         @Test
-        @DisplayName("모임의 연장 여부를 담아 모임장에게 보낸다")
-        void shouldSendWithRecordingExtendedToHost() {
+        @DisplayName("모임의 연장 여부와 정산 건 존재 여부를 담아 모임장에게 보낸다")
+        void shouldSendWithGatheringStateToHost() {
             // given
             givenSendResult(PushResult.DELIVERED);
 
@@ -74,9 +75,10 @@ class SendClosingReminderServiceTest extends UnitTest {
                     .send(
                             new SendNotificationCommand(
                                     1L,
-                                    NotificationType.RECORDING_CLOSES_IN_24_HOURS,
+                                    NotificationType.RECORDING_CLOSES_IN_12_HOURS,
                                     10L,
                                     "모임",
+                                    true,
                                     true));
         }
 

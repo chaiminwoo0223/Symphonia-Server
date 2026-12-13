@@ -149,12 +149,12 @@ public class GatheringRepositoryImpl implements GatheringRepository {
     }
 
     @Override
-    public List<ClosingGathering> findAllUnsettledClosingBetween(
+    public List<ClosingGathering> findAllSettleableClosingBetween(
             LocalDateTime from, LocalDateTime to) {
         Duration period = GatheringPolicy.recordingPeriod(false);
         Duration extendedPeriod = GatheringPolicy.recordingPeriod(true);
 
-        return gatheringJpaRepository.findAllUnsettledOpenedBetween(
+        return gatheringJpaRepository.findAllSettleableOpenedBetween(
                 from.minus(period),
                 to.minus(period),
                 from.minus(extendedPeriod),

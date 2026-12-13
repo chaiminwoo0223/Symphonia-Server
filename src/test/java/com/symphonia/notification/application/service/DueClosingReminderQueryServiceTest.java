@@ -134,7 +134,7 @@ class DueClosingReminderQueryServiceTest extends UnitTest {
             // given
             givenGatherings(
                     new ClosingGatheringsResult.Gathering(
-                            10L, HOST_ID, "모임", NOW.plusHours(20), true));
+                            10L, HOST_ID, "모임", NOW.plusHours(20), true, false));
             givenReachableHost();
 
             // when
@@ -144,6 +144,51 @@ class DueClosingReminderQueryServiceTest extends UnitTest {
             assertThat(result.reminders())
                     .extracting(ClosingRemindersResult.Reminder::recordingExtended)
                     .containsExactly(true);
+        }
+
+        @Test
+        @DisplayName("정산 건이 있는 모임은 마감이 12시간 이하로 남았을 때만 12시간 알림을 반환한다")
+        void shouldReturnOnlyLastReminderWhenSettlementRecorded() {
+            // given
+            givenGatherings(
+                    recordedGathering(10L, NOW.plusHours(12).plusSeconds(1)),
+                    recordedGathering(11L, NOW.plusHours(12)));
+            givenReachableHost();
+
+            // when
+            ClosingRemindersResult result = service.getDue();
+
+            // then
+            assertThat(result.reminders())
+                    .extracting(
+                            ClosingRemindersResult.Reminder::gatheringId,
+                            ClosingRemindersResult.Reminder::type,
+                            ClosingRemindersResult.Reminder::settlementRecorded)
+                    .containsExactly(
+                            tuple(11L, NotificationType.RECORDING_CLOSES_IN_12_HOURS, true));
+        }
+
+        @Test
+        @DisplayName("보내지 않는 알림을 거른 뒤에 한 주기의 건수를 제한한다")
+        void shouldLimitAfterExcludingRecordedGatherings() {
+            // given
+            givenGatherings(
+                    LongStream.rangeClosed(1, 51)
+                            .mapToObj(
+                                    id ->
+                                            id <= 50
+                                                    ? recordedGathering(id, NOW.plusHours(13))
+                                                    : gathering(id, HOST_ID, NOW.plusHours(20)))
+                            .toArray(ClosingGatheringsResult.Gathering[]::new));
+            givenReachableHost();
+
+            // when
+            ClosingRemindersResult result = service.getDue();
+
+            // then
+            assertThat(result.reminders())
+                    .extracting(ClosingRemindersResult.Reminder::gatheringId)
+                    .containsExactly(51L);
         }
 
         @Test
@@ -185,6 +230,12 @@ class DueClosingReminderQueryServiceTest extends UnitTest {
     private ClosingGatheringsResult.Gathering gathering(
             Long gatheringId, Long hostMemberId, LocalDateTime closesAt) {
         return new ClosingGatheringsResult.Gathering(
-                gatheringId, hostMemberId, "모임", closesAt, false);
+                gatheringId, hostMemberId, "모임", closesAt, false, false);
+    }
+
+    private ClosingGatheringsResult.Gathering recordedGathering(
+            Long gatheringId, LocalDateTime closesAt) {
+        return new ClosingGatheringsResult.Gathering(
+                gatheringId, HOST_ID, "모임", closesAt, false, true);
     }
 }

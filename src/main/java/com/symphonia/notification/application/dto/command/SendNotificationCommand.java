@@ -8,14 +8,16 @@ public record SendNotificationCommand(
         NotificationType type,
         Long gatheringId,
         String gatheringName,
-        boolean recordingExtended) {
+        boolean recordingExtended,
+        boolean settlementRecorded) {
     public static SendNotificationCommand closingReminder(SendClosingReminderCommand command) {
         return new SendNotificationCommand(
                 command.hostMemberId(),
                 command.type(),
                 command.gatheringId(),
                 command.gatheringName(),
-                command.recordingExtended());
+                command.recordingExtended(),
+                command.settlementRecorded());
     }
 
     public static SendNotificationCommand sharesSent(SharesSentEvent event) {
@@ -24,6 +26,7 @@ public record SendNotificationCommand(
                 NotificationType.SHARES_SENT,
                 event.gatheringId(),
                 event.gatheringName(),
+                false,
                 false);
     }
 }

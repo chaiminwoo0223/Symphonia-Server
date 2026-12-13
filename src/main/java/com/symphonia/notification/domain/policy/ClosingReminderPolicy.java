@@ -22,4 +22,9 @@ public enum ClosingReminderPolicy {
                 ? NotificationType.RECORDING_CLOSES_IN_24_HOURS
                 : NotificationType.RECORDING_CLOSES_IN_12_HOURS;
     }
+
+    // 정산 건이 있는 모임에는 빠진 차수를 확인하는 마지막 알림만 보낸다.
+    public static boolean isSendable(NotificationType type, boolean settlementRecorded) {
+        return !settlementRecorded || type == NotificationType.RECORDING_CLOSES_IN_12_HOURS;
+    }
 }

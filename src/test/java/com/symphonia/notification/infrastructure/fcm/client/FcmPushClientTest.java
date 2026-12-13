@@ -40,7 +40,7 @@ class FcmPushClientTest extends UnitTest {
     private static final String SEND_URI = "https://fcm.test/v1/projects/test/messages:send";
     private static final String DEVICE_TOKEN = "device-token";
     private static final PushMessage MESSAGE =
-            new PushMessage(NotificationType.SHARES_SENT, 10L, "금요일 저녁", false);
+            new PushMessage(NotificationType.SHARES_SENT, 10L, "금요일 저녁", false, false);
     private static final GoogleCredentials CREDENTIALS =
             GoogleCredentials.create(new AccessToken("access-token", null));
     private static final Duration TOKEN_TIMEOUT = Duration.ofSeconds(1);
@@ -112,7 +112,11 @@ class FcmPushClientTest extends UnitTest {
                     .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
             PushMessage reminder =
                     new PushMessage(
-                            NotificationType.RECORDING_CLOSES_IN_24_HOURS, 10L, "금요일 저녁", false);
+                            NotificationType.RECORDING_CLOSES_IN_24_HOURS,
+                            10L,
+                            "금요일 저녁",
+                            false,
+                            false);
 
             // when
             fcmPushClient.send(DEVICE_TOKEN, reminder);
@@ -131,7 +135,59 @@ class FcmPushClientTest extends UnitTest {
                     .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
             PushMessage reminder =
                     new PushMessage(
-                            NotificationType.RECORDING_CLOSES_IN_12_HOURS, 10L, "금요일 저녁", true);
+                            NotificationType.RECORDING_CLOSES_IN_12_HOURS,
+                            10L,
+                            "금요일 저녁",
+                            true,
+                            false);
+
+            // when
+            fcmPushClient.send(DEVICE_TOKEN, reminder);
+
+            // then
+            mockServer.verify();
+        }
+
+        @Test
+        @DisplayName("정산 건이 있는 모임에는 빠진 차수 확인과 연장을 안내한다")
+        void shouldAskToCheckRoundsAndSuggestExtensionWhenSettlementRecorded() {
+            // given
+            mockServer
+                    .expect(requestTo(SEND_URI))
+                    .andExpect(
+                            jsonPath("$.message.notification.body")
+                                    .value("빠진 차수가 있는지 확인하고, 필요하면 기간을 연장해 주세요"))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+            PushMessage reminder =
+                    new PushMessage(
+                            NotificationType.RECORDING_CLOSES_IN_12_HOURS,
+                            10L,
+                            "금요일 저녁",
+                            false,
+                            true);
+
+            // when
+            fcmPushClient.send(DEVICE_TOKEN, reminder);
+
+            // then
+            mockServer.verify();
+        }
+
+        @Test
+        @DisplayName("정산 건이 있는 연장한 모임에는 빠진 차수 확인만 안내한다")
+        void shouldOnlyAskToCheckRoundsWhenSettlementRecordedAndExtended() {
+            // given
+            mockServer
+                    .expect(requestTo(SEND_URI))
+                    .andExpect(jsonPath("$.message.notification.body").value("빠진 차수가 있는지 확인해 주세요"))
+                    .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+            PushMessage reminder =
+                    new PushMessage(
+                            NotificationType.RECORDING_CLOSES_IN_12_HOURS,
+                            10L,
+                            "금요일 저녁",
+                            true,
+                            true);
 
             // when
             fcmPushClient.send(DEVICE_TOKEN, reminder);

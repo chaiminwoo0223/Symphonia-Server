@@ -412,7 +412,7 @@ class GatheringRepositoryImplTest extends RepositoryTest {
     }
 
     @Nested
-    @DisplayName("findAllUnsettledClosingBetween 메서드는")
+    @DisplayName("findAllSettleableClosingBetween 메서드는")
     class FindAllUnsettledClosingBetween {
 
         private static final LocalDateTime FROM = LocalDateTime.of(2026, 12, 5, 12, 0);
@@ -429,7 +429,7 @@ class GatheringRepositoryImplTest extends RepositoryTest {
 
             // when
             List<ClosingGathering> results =
-                    gatheringRepository.findAllUnsettledClosingBetween(FROM, TO);
+                    gatheringRepository.findAllSettleableClosingBetween(FROM, TO);
 
             // then
             assertThat(results)
@@ -451,7 +451,7 @@ class GatheringRepositoryImplTest extends RepositoryTest {
 
             // when
             List<ClosingGathering> results =
-                    gatheringRepository.findAllUnsettledClosingBetween(FROM, TO);
+                    gatheringRepository.findAllSettleableClosingBetween(FROM, TO);
 
             // then
             assertThat(results)
@@ -461,10 +461,24 @@ class GatheringRepositoryImplTest extends RepositoryTest {
         }
 
         @Test
-        @DisplayName("참여자가 2명 미만이거나 취소하지 않은 정산 건이 있는 모임은 제외한다")
-        void shouldExcludeUnsettleableAndSettledGatherings() {
+        @DisplayName("참여자가 2명 미만인 모임은 제외한다")
+        void shouldExcludeUnsettleableGatherings() {
             // given
             Long alone = save(TO.minusHours(48), List.of(ParticipantFixture.KIM.create())).getId();
+
+            // when
+            List<ClosingGathering> results =
+                    gatheringRepository.findAllSettleableClosingBetween(FROM, TO);
+
+            // then
+            assertThat(results).extracting(ClosingGathering::gatheringId).doesNotContain(alone);
+        }
+
+        @Test
+        @DisplayName("취소하지 않은 정산 건이 있는지를 함께 반환한다")
+        void shouldTellWhetherSettlementRecorded() {
+            // given
+            Gathering unsettled = save(TO.minusHours(48), twoParticipants());
             Gathering settled = save(TO.minusHours(48), twoParticipants());
             Gathering cancelled = save(TO.minusHours(48), twoParticipants());
             insertSettlement(settled, null);
@@ -472,13 +486,15 @@ class GatheringRepositoryImplTest extends RepositoryTest {
 
             // when
             List<ClosingGathering> results =
-                    gatheringRepository.findAllUnsettledClosingBetween(FROM, TO);
+                    gatheringRepository.findAllSettleableClosingBetween(FROM, TO);
 
             // then
             assertThat(results)
-                    .extracting(ClosingGathering::gatheringId)
-                    .contains(cancelled.getId())
-                    .doesNotContain(alone, settled.getId());
+                    .extracting(ClosingGathering::gatheringId, ClosingGathering::settlementRecorded)
+                    .contains(
+                            tuple(unsettled.getId(), false),
+                            tuple(settled.getId(), true),
+                            tuple(cancelled.getId(), false));
         }
 
         private Long saveOpenedAt(LocalDateTime openedAt) {

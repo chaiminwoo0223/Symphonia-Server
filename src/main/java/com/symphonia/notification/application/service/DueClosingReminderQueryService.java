@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 
-// 보낼 수 없는 모임(기기 토큰 없음)과 이미 선점한 알림을 거른 뒤에 건수를 제한한다.
+// 보낼 수 없는 모임(기기 토큰 없음)과 보내지 않는 알림, 이미 선점한 알림을 거른 뒤에 건수를 제한한다.
 // 먼저 제한하면 보낼 것이 없는 모임이 자리를 차지해 다른 모임의 알림이 밀린다. 마감이 가까운 순서로 보낸다.
 @QueryService
 @RequiredArgsConstructor
@@ -51,6 +51,7 @@ public class DueClosingReminderQueryService implements GetDueClosingRemindersUse
                                 Comparator.comparing(
                                         ClosingGatheringsResult.Gathering::recordingClosesAt))
                         .map(gathering -> toReminder(gathering, now))
+                        .filter(this::isSendable)
                         .filter(reminder -> !claimed.contains(toKey(reminder)))
                         .limit(ClosingReminderPolicy.MAX_REMINDERS_PER_CYCLE)
                         .toList());
@@ -60,6 +61,10 @@ public class DueClosingReminderQueryService implements GetDueClosingRemindersUse
             ClosingGatheringsResult.Gathering gathering, LocalDateTime now) {
         return ClosingRemindersResult.Reminder.of(
                 gathering, ClosingReminderPolicy.typeOf(gathering.recordingClosesAt(), now));
+    }
+
+    private boolean isSendable(ClosingRemindersResult.Reminder reminder) {
+        return ClosingReminderPolicy.isSendable(reminder.type(), reminder.settlementRecorded());
     }
 
     private ClosingReminderKey toKey(ClosingRemindersResult.Reminder reminder) {
