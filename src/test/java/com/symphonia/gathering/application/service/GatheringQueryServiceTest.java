@@ -558,11 +558,16 @@ class GatheringQueryServiceTest extends UnitTest {
         @DisplayName("지금부터 지정한 시간 안에 마감하는 모임을 마감 시각과 함께 반환한다")
         void shouldReturnGatheringsWithClosingTime() {
             // given
-            given(gatheringRepository.findAllUnsettledClosingBetween(NOW, NOW.plusHours(24)))
+            given(gatheringRepository.findAllSettleableClosingBetween(NOW, NOW.plusHours(24)))
                     .willReturn(
                             List.of(
                                     new ClosingGathering(
-                                            GATHERING_ID, 1L, "모임", NOW.minusHours(78), true)));
+                                            GATHERING_ID,
+                                            1L,
+                                            "모임",
+                                            NOW.minusHours(78),
+                                            true,
+                                            true)));
 
             // when
             ClosingGatheringsResult result =
@@ -572,7 +577,7 @@ class GatheringQueryServiceTest extends UnitTest {
             assertThat(result.gatherings())
                     .containsExactly(
                             new ClosingGatheringsResult.Gathering(
-                                    GATHERING_ID, 1L, "모임", NOW.plusHours(18), true));
+                                    GATHERING_ID, 1L, "모임", NOW.plusHours(18), true, true));
         }
     }
 

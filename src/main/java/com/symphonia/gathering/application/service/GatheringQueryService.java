@@ -50,7 +50,7 @@ public class GatheringQueryService
         LocalDateTime now = LocalDateTime.now(clock);
 
         return ClosingGatheringsResult.from(
-                gatheringRepository.findAllUnsettledClosingBetween(now, now.plus(within)));
+                gatheringRepository.findAllSettleableClosingBetween(now, now.plus(within)));
     }
 
     // 파기 시각이 지난 모임은 물리 삭제 전이라도 참여 토큰을 찾지 못한 것으로 본다. 삭제 뒤의 응답과 같게 하기 위해서다.

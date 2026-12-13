@@ -31,7 +31,8 @@ public class SendNotificationService implements SendNotificationUseCase {
                         command.type(),
                         command.gatheringId(),
                         command.gatheringName(),
-                        command.recordingExtended());
+                        command.recordingExtended(),
+                        command.settlementRecorded());
 
         List<PushResult> results =
                 getDeviceTokensUseCase.getByMemberId(command.memberId()).deviceTokens().stream()

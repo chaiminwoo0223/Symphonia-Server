@@ -15,14 +15,16 @@ public record ClosingGatheringsResult(List<Gathering> gatherings) {
             Long hostMemberId,
             String name,
             LocalDateTime recordingClosesAt,
-            boolean recordingExtended) {
+            boolean recordingExtended,
+            boolean settlementRecorded) {
         private static Gathering from(ClosingGathering closingGathering) {
             return new Gathering(
                     closingGathering.gatheringId(),
                     closingGathering.hostMemberId(),
                     closingGathering.name(),
                     closingGathering.getRecordingClosesAt(),
-                    closingGathering.recordingExtended());
+                    closingGathering.recordingExtended(),
+                    closingGathering.settlementRecorded());
         }
     }
 }

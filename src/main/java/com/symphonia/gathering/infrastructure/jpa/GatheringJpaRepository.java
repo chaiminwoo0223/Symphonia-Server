@@ -64,7 +64,10 @@ public interface GatheringJpaRepository extends JpaRepository<GatheringJpaEntity
                 gathering.hostMemberId,
                 gathering.name,
                 gathering.openedAt,
-                gathering.recordingExtended)
+                gathering.recordingExtended,
+                CASE WHEN EXISTS (SELECT settlement.id FROM SettlementJpaEntity settlement
+                    WHERE settlement.gatheringId = gathering.id
+                      AND settlement.cancelledAt IS NULL) THEN true ELSE false END)
             FROM GatheringJpaEntity gathering
             WHERE ((gathering.recordingExtended = false
                         AND gathering.openedAt > :openedAfter
@@ -75,12 +78,9 @@ public interface GatheringJpaRepository extends JpaRepository<GatheringJpaEntity
               AND (SELECT COUNT(participant) FROM ParticipantJpaEntity participant
                     WHERE participant.gatheringId = gathering.id
                       AND participant.withdrawnAt IS NULL) >= :minParticipantCount
-              AND NOT EXISTS (SELECT settlement.id FROM SettlementJpaEntity settlement
-                    WHERE settlement.gatheringId = gathering.id
-                      AND settlement.cancelledAt IS NULL)
             ORDER BY gathering.id
             """)
-    List<ClosingGathering> findAllUnsettledOpenedBetween(
+    List<ClosingGathering> findAllSettleableOpenedBetween(
             @Param("openedAfter") LocalDateTime openedAfter,
             @Param("openedUntil") LocalDateTime openedUntil,
             @Param("extendedOpenedAfter") LocalDateTime extendedOpenedAfter,
