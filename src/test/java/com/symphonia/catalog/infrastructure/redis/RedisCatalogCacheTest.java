@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 @DisplayName("RedisCatalogCache 테스트")
 class RedisCatalogCacheTest extends RedisRepositoryTest {
 
-    private static final String KEY = "catalog:v2";
+    private static final String KEY = "catalog:v3";
+    private static final String CATALOG_FIELD = "catalog";
     private static final String LOOKUPS = "symphonia.catalog.cache.lookups";
 
     @Autowired private StringRedisTemplate redisTemplate;
@@ -62,11 +63,27 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         }
 
         @Test
-        @DisplayName("값이 직전에 읽은 것과 같으면 같은 객체를 돌려준다")
-        void shouldReturnSameCatalogWhenValueIsUnchanged() {
+        @DisplayName("버전이 직전에 읽은 것과 같으면 값을 다시 읽지 않고 같은 객체를 돌려준다")
+        void shouldReturnSameCatalogWhenVersionIsUnchanged() {
             // given
             catalogCache.put(catalog());
             Optional<CatalogResult> previous = catalogCache.find();
+            redisTemplate.opsForHash().put(KEY, CATALOG_FIELD, "깨진 값");
+
+            // when
+            Optional<CatalogResult> result = catalogCache.find();
+
+            // then
+            assertThat(result).get().isSameAs(previous.orElseThrow());
+        }
+
+        @Test
+        @DisplayName("같은 카탈로그를 다시 저장하면 같은 객체를 돌려준다")
+        void shouldReturnSameCatalogWhenSameCatalogIsPutAgain() {
+            // given
+            catalogCache.put(catalog());
+            Optional<CatalogResult> previous = catalogCache.find();
+            catalogCache.put(catalog());
 
             // when
             Optional<CatalogResult> result = catalogCache.find();
@@ -92,12 +109,12 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         }
 
         @Test
-        @DisplayName("정상 값을 읽은 뒤 값이 깨지면 빈 Optional을 반환한다")
-        void shouldReturnEmptyWhenValueBrokenAfterRead() {
+        @DisplayName("한 번 읽은 뒤 키가 사라지면 빈 Optional을 반환한다")
+        void shouldReturnEmptyWhenKeyDeletedAfterRead() {
             // given
             catalogCache.put(catalog());
             catalogCache.find();
-            redisTemplate.opsForValue().set(KEY, "깨진 값");
+            redisTemplate.delete(KEY);
 
             // when
             Optional<CatalogResult> result = catalogCache.find();
@@ -120,7 +137,7 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         @DisplayName("값을 역직렬화하지 못하면 예외 없이 빈 Optional을 반환한다")
         void shouldReturnEmptyWhenValueIsBroken() {
             // given
-            redisTemplate.opsForValue().set(KEY, "깨진 값");
+            redisTemplate.opsForHash().put(KEY, CATALOG_FIELD, "깨진 값");
 
             // when
             Optional<CatalogResult> result = catalogCache.find();
@@ -133,7 +150,7 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         @DisplayName("값이 JSON null이면 예외 없이 빈 Optional을 반환한다")
         void shouldReturnEmptyWhenValueIsJsonNull() {
             // given
-            redisTemplate.opsForValue().set(KEY, "null");
+            redisTemplate.opsForHash().put(KEY, CATALOG_FIELD, "null");
 
             // when
             Optional<CatalogResult> result = catalogCache.find();
@@ -178,7 +195,7 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         @DisplayName("값이 JSON null이면 miss로 센다")
         void shouldCountMissWhenValueIsJsonNull() {
             // given
-            redisTemplate.opsForValue().set(KEY, "null");
+            redisTemplate.opsForHash().put(KEY, CATALOG_FIELD, "null");
 
             // when
             catalogCache.find();
@@ -192,7 +209,7 @@ class RedisCatalogCacheTest extends RedisRepositoryTest {
         @DisplayName("값을 역직렬화하지 못하면 error만 센다")
         void shouldCountErrorWhenValueIsBroken() {
             // given
-            redisTemplate.opsForValue().set(KEY, "깨진 값");
+            redisTemplate.opsForHash().put(KEY, CATALOG_FIELD, "깨진 값");
 
             // when
             catalogCache.find();
