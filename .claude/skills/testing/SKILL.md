@@ -141,8 +141,9 @@ class LoginServiceTest extends UnitTest {
 ## 부하테스트
 
 - 부하테스트 도구는 K6다.
-- 범위는 `pairing`의 `GET /api/v1/pairings/recommendations`를 로컬과 dev 프로파일에서 실행하는 것이다. dev에서는 k6 VM에서 실행하고 결과를 Grafana Cloud로 보낸다(`k6/README.md`). 참여 요청의 구글 ID 토큰은 임시 키로 서명하고 테스트용 JWKS로 검증하며, 앱의 검증 코드는 우회하지 않는다. k6 요청의 `name` 태그는 경로로 고정해 활성 시리즈가 늘지 않게 한다.
+- 부하 테스트의 대상은 `pairing`의 `GET /api/v1/pairings/recommendations`(`k6/recommend.js`)와 `gathering`의 참여와 분담금 조회(`k6/gathering.js`)이고, 로컬과 dev 프로파일에서 실행한다. dev에서는 k6 VM에서 실행하고 결과를 Grafana Cloud로 보낸다(`k6/README.md`). 참여 요청의 구글 ID 토큰은 임시 키로 서명하고 테스트용 JWKS로 검증하며, 앱의 검증 코드는 우회하지 않는다. k6 요청의 `name` 태그는 경로로 고정해 활성 시리즈가 늘지 않게 한다.
 - 스트레스와 스파이크 테스트는 prod와 같은 사양의 dev에서만 실행하고, 로컬 결과는 한계 값으로 인용하지 않는다.
 - 스파이크 테스트는 `gathering`의 참여 요청(`POST /api/v1/participants`)을 대상으로 `k6/gathering-join-spike.js`에 둔다. 상한 초과 여부, 오류율, 응답 시간을 임계값으로 판정한다.
 - K6 임계값은 목표값이다. 측정값이 넘어도 완화하지 않고 미달로 기록한 뒤 성능 이슈에서 개선한다.
+- 부하와 스파이크의 개선 전후는 같은 날, 같은 사양, 같은 k6 스크립트로 잰다. 워밍업 1회를 버리고 3회 이상 재서 중앙값과 범위를 적으며, 범위가 겹치면 차이를 확인하지 못한 것으로 본다. 실행 간 편차가 크면 전후를 번갈아 잰다.
 - prod에는 부하테스트를 실행하지 않는다.
