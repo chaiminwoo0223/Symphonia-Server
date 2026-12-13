@@ -12,6 +12,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -46,6 +47,11 @@ public class MemberJpaEntity extends BaseTimeEntity {
     @Column(nullable = false)
     private SocialProvider socialProvider;
 
+    // 동의를 저장하기 전에 가입한 회원의 행은 두 값이 없다.
+    private String consentVersion;
+
+    private LocalDateTime consentedAt;
+
     public static MemberJpaEntity from(Member member) {
         return MemberJpaEntity.builder()
                 .id(member.getId())
@@ -55,6 +61,8 @@ public class MemberJpaEntity extends BaseTimeEntity {
                 .profileImage(member.getProfileImage())
                 .role(member.getRole())
                 .socialProvider(member.getSocialProvider())
+                .consentVersion(member.getConsentVersion())
+                .consentedAt(member.getConsentedAt())
                 .build();
     }
 
@@ -67,6 +75,8 @@ public class MemberJpaEntity extends BaseTimeEntity {
                 .profileImage(profileImage)
                 .role(role)
                 .socialProvider(socialProvider)
+                .consentVersion(consentVersion)
+                .consentedAt(consentedAt)
                 .build();
     }
 }

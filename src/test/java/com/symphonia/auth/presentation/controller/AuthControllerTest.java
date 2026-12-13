@@ -26,6 +26,8 @@ import com.symphonia.auth.presentation.dto.request.SignupRequest;
 import com.symphonia.global.config.properties.AccessTokenProperties;
 import com.symphonia.member.domain.entity.Member;
 import com.symphonia.member.domain.entity.SocialProvider;
+import com.symphonia.member.domain.error.MemberErrorCode;
+import com.symphonia.member.domain.policy.MemberPolicy;
 import com.symphonia.member.domain.repository.MemberRepository;
 import com.symphonia.member.fixture.MemberFixture;
 import com.symphonia.member.helper.MemberHelper;
@@ -68,7 +70,7 @@ class AuthControllerTest extends IntegrationTest {
                 // given
                 given(kakaoSocialClient.authenticate(SOCIAL_TOKEN))
                         .willReturn(SocialIdentityFixture.KAKAO.create());
-                SignupRequest request = new SignupRequest("kakao", SOCIAL_TOKEN);
+                SignupRequest request = signupRequest("kakao", SOCIAL_TOKEN);
 
                 // when & then
                 mockMvc.perform(
@@ -98,7 +100,7 @@ class AuthControllerTest extends IntegrationTest {
                 memberHelper.save(MemberFixture.KAKAO);
                 given(kakaoSocialClient.authenticate(SOCIAL_TOKEN))
                         .willReturn(SocialIdentityFixture.KAKAO.create());
-                SignupRequest request = new SignupRequest("kakao", SOCIAL_TOKEN);
+                SignupRequest request = signupRequest("kakao", SOCIAL_TOKEN);
 
                 // when & then
                 mockMvc.perform(
@@ -119,7 +121,7 @@ class AuthControllerTest extends IntegrationTest {
                 // given
                 given(kakaoSocialClient.authenticate(SOCIAL_TOKEN))
                         .willThrow(new SocialRequiredInfoMissingException());
-                SignupRequest request = new SignupRequest("kakao", SOCIAL_TOKEN);
+                SignupRequest request = signupRequest("kakao", SOCIAL_TOKEN);
 
                 // when & then
                 mockMvc.perform(
@@ -136,6 +138,37 @@ class AuthControllerTest extends IntegrationTest {
         }
 
         @Nested
+        @DisplayName("약관에 동의하지 않은 경우")
+        class WhenNotConsented {
+
+            @Test
+            @DisplayName("400과 CONSENT_REQUIRED 코드를 반환하고 멤버를 만들지 않는다")
+            void shouldReturnBadRequest() throws Exception {
+                // given
+                given(kakaoSocialClient.authenticate(SOCIAL_TOKEN))
+                        .willReturn(SocialIdentityFixture.KAKAO.create());
+                SignupRequest request =
+                        new SignupRequest(
+                                "kakao", SOCIAL_TOKEN, false, MemberPolicy.CONSENT_VERSION, true);
+
+                // when & then
+                mockMvc.perform(
+                                post("/api/v1/auth/signup")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(objectMapper.writeValueAsString(request)))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(
+                                jsonPath("$.data.code")
+                                        .value(MemberErrorCode.CONSENT_REQUIRED.getCode()));
+                assertThat(
+                                memberRepository.existsBySocialLogin(
+                                        SocialProvider.KAKAO,
+                                        SocialIdentityFixture.KAKAO.getSocialId()))
+                        .isFalse();
+            }
+        }
+
+        @Nested
         @DisplayName("지원하지 않는 provider인 경우")
         class WhenProviderUnsupported {
 
@@ -143,7 +176,7 @@ class AuthControllerTest extends IntegrationTest {
             @DisplayName("400을 반환한다")
             void shouldReturnBadRequest() throws Exception {
                 // given
-                SignupRequest request = new SignupRequest("naver", SOCIAL_TOKEN);
+                SignupRequest request = signupRequest("naver", SOCIAL_TOKEN);
 
                 // when & then
                 mockMvc.perform(
@@ -162,7 +195,7 @@ class AuthControllerTest extends IntegrationTest {
             @DisplayName("provider가 비어 있으면 400을 반환한다")
             void shouldReturnBadRequestWhenProviderBlank() throws Exception {
                 // given
-                SignupRequest request = new SignupRequest("", SOCIAL_TOKEN);
+                SignupRequest request = signupRequest("", SOCIAL_TOKEN);
 
                 // when & then
                 mockMvc.perform(
@@ -176,7 +209,7 @@ class AuthControllerTest extends IntegrationTest {
             @DisplayName("token이 비어 있으면 400을 반환한다")
             void shouldReturnBadRequestWhenTokenBlank() throws Exception {
                 // given
-                SignupRequest request = new SignupRequest("kakao", "");
+                SignupRequest request = signupRequest("kakao", "");
 
                 // when & then
                 mockMvc.perform(
@@ -195,7 +228,7 @@ class AuthControllerTest extends IntegrationTest {
             @DisplayName("provider가 20자를 초과하면 400을 반환한다")
             void shouldReturnBadRequestWhenProviderTooLong() throws Exception {
                 // given
-                SignupRequest request = new SignupRequest("a".repeat(21), SOCIAL_TOKEN);
+                SignupRequest request = signupRequest("a".repeat(21), SOCIAL_TOKEN);
 
                 // when & then
                 mockMvc.perform(
@@ -209,7 +242,7 @@ class AuthControllerTest extends IntegrationTest {
             @DisplayName("token이 4096자를 초과하면 400을 반환한다")
             void shouldReturnBadRequestWhenTokenTooLong() throws Exception {
                 // given
-                SignupRequest request = new SignupRequest("kakao", "a".repeat(4097));
+                SignupRequest request = signupRequest("kakao", "a".repeat(4097));
 
                 // when & then
                 mockMvc.perform(
@@ -592,5 +625,9 @@ class AuthControllerTest extends IntegrationTest {
                 mockMvc.perform(post("/api/v1/auth/logout")).andExpect(status().isNoContent());
             }
         }
+    }
+
+    private SignupRequest signupRequest(String provider, String token) {
+        return new SignupRequest(provider, token, true, MemberPolicy.CONSENT_VERSION, true);
     }
 }

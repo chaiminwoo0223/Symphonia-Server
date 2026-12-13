@@ -11,6 +11,7 @@ import com.symphonia.global.config.properties.RefreshTokenProperties;
 import com.symphonia.global.security.filter.JwtAuthenticationFilter;
 import com.symphonia.global.security.handler.CustomAccessDeniedHandler;
 import com.symphonia.global.security.handler.CustomAuthenticationEntryPoint;
+import com.symphonia.member.presentation.MemberEndpoints;
 import com.symphonia.pairing.presentation.PairingEndpoints;
 import com.symphonia.place.presentation.PlaceEndpoints;
 import java.util.List;
@@ -44,6 +45,7 @@ public class SecurityConfig {
         AuthEndpoints.LOGIN,
         AuthEndpoints.REFRESH,
         AuthEndpoints.LOGOUT,
+        MemberEndpoints.CONSENT,
         PairingEndpoints.RECOMMEND,
         PlaceEndpoints.RECOMMEND,
         GatheringEndpoints.PREVIEW,

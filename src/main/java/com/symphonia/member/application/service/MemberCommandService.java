@@ -13,6 +13,8 @@ import com.symphonia.member.domain.entity.Member;
 import com.symphonia.member.domain.exception.MemberNotFoundException;
 import com.symphonia.member.domain.policy.MemberPolicy;
 import com.symphonia.member.domain.repository.MemberRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -22,9 +24,12 @@ public class MemberCommandService
         implements CreateMemberUseCase, UpdateMemberUseCase, DeleteMemberUseCase {
     private final MemberRepository memberRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Override
     public MemberResult create(CreateMemberCommand command) {
+        MemberPolicy.validateConsent(command.consentAgreed(), command.consentVersion());
+        MemberPolicy.validateAdult(command.adultConfirmed());
         boolean exists =
                 memberRepository.existsBySocialLogin(command.socialProvider(), command.socialId());
         MemberPolicy.validateNotDuplicated(exists);
@@ -35,7 +40,9 @@ public class MemberCommandService
                         command.nickname(),
                         command.email(),
                         command.profileImage(),
-                        command.socialProvider());
+                        command.socialProvider(),
+                        command.consentVersion(),
+                        LocalDateTime.now(clock));
         Member savedMember = memberRepository.save(member);
 
         return MemberResult.from(savedMember);

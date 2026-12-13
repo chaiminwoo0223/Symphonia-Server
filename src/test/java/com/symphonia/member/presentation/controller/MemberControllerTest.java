@@ -18,6 +18,7 @@ import com.symphonia.gathering.helper.GatheringHelper;
 import com.symphonia.member.application.event.MemberDeletedEvent;
 import com.symphonia.member.domain.entity.Member;
 import com.symphonia.member.domain.entity.Role;
+import com.symphonia.member.domain.policy.MemberPolicy;
 import com.symphonia.member.fixture.MemberFixture;
 import com.symphonia.member.helper.MemberHelper;
 import com.symphonia.member.presentation.dto.request.UpdateMemberRequest;
@@ -41,6 +42,21 @@ class MemberControllerTest extends IntegrationTest {
     @Autowired private ApplicationEvents applicationEvents;
     @Autowired private BlacklistAccessTokenRepository blacklistAccessTokenRepository;
     @Autowired private RefreshTokenRepository refreshTokenRepository;
+
+    @Nested
+    @DisplayName("GET /api/v1/members/consent는")
+    class GetConsentVersion {
+
+        @Test
+        @DisplayName("인증 없이 현재 약관 버전을 반환한다")
+        void shouldReturnConsentVersionWhenUnauthenticated() throws Exception {
+            // when & then
+            mockMvc.perform(get("/api/v1/members/consent"))
+                    .andExpect(status().isOk())
+                    .andExpect(
+                            jsonPath("$.data.consentVersion").value(MemberPolicy.CONSENT_VERSION));
+        }
+    }
 
     @Nested
     @DisplayName("GET /api/v1/members/me는")

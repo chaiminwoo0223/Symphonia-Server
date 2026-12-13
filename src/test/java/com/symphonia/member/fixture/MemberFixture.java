@@ -3,6 +3,7 @@ package com.symphonia.member.fixture;
 import com.symphonia.member.domain.entity.Member;
 import com.symphonia.member.domain.entity.Role;
 import com.symphonia.member.domain.entity.SocialProvider;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -43,6 +44,17 @@ public enum MemberFixture {
 
     public Member createWithProfileImage(String profileImage) {
         return build(socialId, nickname, profileImage);
+    }
+
+    public Member createWithConsent(String consentVersion, LocalDateTime consentedAt) {
+        return Member.of(
+                socialId,
+                nickname,
+                email,
+                profileImage,
+                socialProvider,
+                consentVersion,
+                consentedAt);
     }
 
     private Member build(String socialId, String nickname, String profileImage) {

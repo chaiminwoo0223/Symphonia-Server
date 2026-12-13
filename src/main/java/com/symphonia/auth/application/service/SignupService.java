@@ -25,7 +25,12 @@ public class SignupService implements SignupUseCase {
     public TokenResult signup(SignupCommand command) {
         OAuthMemberResult result =
                 verifySocialTokenUseCase.verify(command.provider(), command.token());
-        MemberResult member = createMemberUseCase.create(result.toCreateMemberCommand());
+        MemberResult member =
+                createMemberUseCase.create(
+                        result.toCreateMemberCommand(
+                                command.consentAgreed(),
+                                command.consentVersion(),
+                                command.adultConfirmed()));
 
         return issueTokenUseCase.issue(String.valueOf(member.id()), member.role().name());
     }

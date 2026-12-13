@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import com.symphonia.UnitTest;
+import com.symphonia.global.config.TimeConfig;
 import com.symphonia.member.application.dto.command.CreateMemberCommand;
 import com.symphonia.member.application.dto.command.DeleteMemberCommand;
 import com.symphonia.member.application.dto.command.UpdateMemberCommand;
@@ -15,19 +16,24 @@ import com.symphonia.member.application.event.MemberDeletedEvent;
 import com.symphonia.member.domain.entity.Member;
 import com.symphonia.member.domain.entity.SocialProvider;
 import com.symphonia.member.domain.error.MemberErrorCode;
+import com.symphonia.member.domain.exception.AdultConfirmationRequiredException;
+import com.symphonia.member.domain.exception.ConsentRequiredException;
 import com.symphonia.member.domain.exception.MemberAlreadyExistsException;
 import com.symphonia.member.domain.exception.MemberNotFoundException;
+import com.symphonia.member.domain.exception.OutdatedConsentVersionException;
+import com.symphonia.member.domain.policy.MemberPolicy;
 import com.symphonia.member.domain.repository.MemberRepository;
 import com.symphonia.member.fixture.CreateMemberCommandFixture;
 import com.symphonia.member.fixture.MemberFixture;
 import com.symphonia.member.fixture.UpdateMemberCommandFixture;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -36,8 +42,9 @@ class MemberCommandServiceTest extends UnitTest {
 
     private static final String ACCESS_TOKEN = "access-token";
     private static final String IP = "127.0.0.1";
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 13, 12, 0);
 
-    @InjectMocks private MemberCommandService memberCommandService;
+    private MemberCommandService memberCommandService;
 
     @Mock private MemberRepository memberRepository;
 
@@ -48,6 +55,13 @@ class MemberCommandServiceTest extends UnitTest {
 
     @BeforeEach
     void setUp() {
+        memberCommandService =
+                new MemberCommandService(
+                        memberRepository,
+                        eventPublisher,
+                        Clock.fixed(
+                                NOW.atZone(TimeConfig.SERVICE_ZONE).toInstant(),
+                                TimeConfig.SERVICE_ZONE));
         kakaoMember = MemberFixture.KAKAO.create();
         googleMember = MemberFixture.GOOGLE.create();
     }
@@ -106,6 +120,83 @@ class MemberCommandServiceTest extends UnitTest {
                 assertThat(result.profileImage()).isEqualTo(kakaoMember.getProfileImage());
                 assertThat(result.role()).isEqualTo(kakaoMember.getRole());
                 assertThat(result.socialProvider()).isEqualTo(kakaoMember.getSocialProvider());
+            }
+
+            @Test
+            @DisplayName("동의한 약관 버전과 동의 시각을 저장한다.")
+            void shouldSaveConsentVersionAndConsentedAt() {
+                // given
+                given(memberRepository.save(any(Member.class))).willReturn(kakaoMember);
+
+                // when
+                memberCommandService.create(command);
+
+                // then
+                ArgumentCaptor<Member> captor = ArgumentCaptor.forClass(Member.class);
+                then(memberRepository).should().save(captor.capture());
+                assertThat(captor.getValue().getConsentVersion())
+                        .isEqualTo(MemberPolicy.CONSENT_VERSION);
+                assertThat(captor.getValue().getConsentedAt()).isEqualTo(NOW);
+            }
+        }
+
+        @Nested
+        @DisplayName("약관에 동의하지 않은 경우")
+        class WhenNotConsented {
+
+            @Test
+            @DisplayName("ConsentRequiredException이 발생하고 저장하지 않는다.")
+            void shouldThrowConsentRequiredException() {
+                // given
+                CreateMemberCommand notAgreedCommand =
+                        new CreateMemberCommandFixture(MemberFixture.KAKAO)
+                                .consentAgreed(false)
+                                .build();
+
+                // when & then
+                assertThatThrownBy(() -> memberCommandService.create(notAgreedCommand))
+                        .isInstanceOf(ConsentRequiredException.class);
+                then(memberRepository).shouldHaveNoInteractions();
+            }
+        }
+
+        @Nested
+        @DisplayName("약관 버전이 다른 경우")
+        class WhenConsentVersionOutdated {
+
+            @Test
+            @DisplayName("OutdatedConsentVersionException이 발생하고 저장하지 않는다.")
+            void shouldThrowOutdatedConsentVersionException() {
+                // given
+                CreateMemberCommand outdatedCommand =
+                        new CreateMemberCommandFixture(MemberFixture.KAKAO)
+                                .consentVersion("2000-01-01")
+                                .build();
+
+                // when & then
+                assertThatThrownBy(() -> memberCommandService.create(outdatedCommand))
+                        .isInstanceOf(OutdatedConsentVersionException.class);
+                then(memberRepository).shouldHaveNoInteractions();
+            }
+        }
+
+        @Nested
+        @DisplayName("성인 확인이 없는 경우")
+        class WhenAdultNotConfirmed {
+
+            @Test
+            @DisplayName("AdultConfirmationRequiredException이 발생하고 저장하지 않는다.")
+            void shouldThrowAdultConfirmationRequiredException() {
+                // given
+                CreateMemberCommand notConfirmedCommand =
+                        new CreateMemberCommandFixture(MemberFixture.KAKAO)
+                                .adultConfirmed(false)
+                                .build();
+
+                // when & then
+                assertThatThrownBy(() -> memberCommandService.create(notConfirmedCommand))
+                        .isInstanceOf(AdultConfirmationRequiredException.class);
+                then(memberRepository).shouldHaveNoInteractions();
             }
         }
 

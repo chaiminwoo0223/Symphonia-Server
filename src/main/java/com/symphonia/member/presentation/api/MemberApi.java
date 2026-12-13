@@ -3,6 +3,7 @@ package com.symphonia.member.presentation.api;
 import com.symphonia.common.response.StandardResponse;
 import com.symphonia.member.presentation.MemberEndpoints;
 import com.symphonia.member.presentation.dto.request.UpdateMemberRequest;
+import com.symphonia.member.presentation.dto.response.ConsentVersionResponse;
 import com.symphonia.member.presentation.dto.response.MemberResponse;
 import com.symphonia.member.presentation.dto.response.UpdateMemberResponse;
 import com.symphonia.member.presentation.dto.response.WithdrawalCheckResponse;
@@ -20,6 +21,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 @Tag(name = "Member API", description = "멤버 API")
 public interface MemberApi {
+    @GetMapping(MemberEndpoints.CONSENT)
+    @Operation(
+            summary = "가입 약관 버전 조회",
+            description =
+                    "가입 요청에 보낼 약관 버전을 조회합니다. 인증 없이 호출합니다. 가입 화면에 보여 주는 이용약관과 개인정보 처리방침이 이 버전이어야 합니다.")
+    ResponseEntity<StandardResponse<ConsentVersionResponse>> getConsentVersion();
+
     @GetMapping(MemberEndpoints.ME)
     @Operation(summary = "멤버 조회", description = "인증된 멤버의 정보를 조회합니다.")
     ResponseEntity<StandardResponse<MemberResponse>> get(@AuthenticationPrincipal String memberId);

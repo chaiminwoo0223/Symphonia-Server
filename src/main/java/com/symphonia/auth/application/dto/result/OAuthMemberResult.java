@@ -19,7 +19,16 @@ public record OAuthMemberResult(
                 SocialProvider.valueOf(identity.socialProvider()));
     }
 
-    public CreateMemberCommand toCreateMemberCommand() {
-        return new CreateMemberCommand(socialId, nickname, email, profileImage, socialProvider);
+    public CreateMemberCommand toCreateMemberCommand(
+            boolean consentAgreed, String consentVersion, boolean adultConfirmed) {
+        return new CreateMemberCommand(
+                socialId,
+                nickname,
+                email,
+                profileImage,
+                socialProvider,
+                consentAgreed,
+                consentVersion,
+                adultConfirmed);
     }
 }

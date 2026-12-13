@@ -1,6 +1,7 @@
 package com.symphonia.member.domain.entity;
 
 import com.symphonia.member.domain.policy.MemberPolicy;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,13 +20,17 @@ public class Member {
     private String profileImage;
     private Role role;
     private SocialProvider socialProvider;
+    private String consentVersion;
+    private LocalDateTime consentedAt;
 
     public static Member of(
             String socialId,
             String nickname,
             String email,
             String profileImage,
-            SocialProvider socialProvider) {
+            SocialProvider socialProvider,
+            String consentVersion,
+            LocalDateTime consentedAt) {
         return Member.builder()
                 .socialId(socialId)
                 .nickname(MemberPolicy.truncateNickname(nickname))
@@ -33,6 +38,8 @@ public class Member {
                 .profileImage(profileImage)
                 .role(Role.ROLE_MEMBER)
                 .socialProvider(socialProvider)
+                .consentVersion(consentVersion)
+                .consentedAt(consentedAt)
                 .build();
     }
 
