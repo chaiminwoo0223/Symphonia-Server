@@ -2,6 +2,7 @@ package com.symphonia.member.fixture;
 
 import com.symphonia.member.application.dto.command.CreateMemberCommand;
 import com.symphonia.member.domain.entity.SocialProvider;
+import com.symphonia.member.domain.policy.MemberPolicy;
 
 public class CreateMemberCommandFixture {
     private String socialId;
@@ -9,6 +10,9 @@ public class CreateMemberCommandFixture {
     private String email;
     private String profileImage;
     private SocialProvider socialProvider;
+    private boolean consentAgreed = true;
+    private String consentVersion = MemberPolicy.CONSENT_VERSION;
+    private boolean adultConfirmed = true;
 
     public CreateMemberCommandFixture(MemberFixture fixture) {
         this.socialId = fixture.getSocialId();
@@ -43,7 +47,30 @@ public class CreateMemberCommandFixture {
         return this;
     }
 
+    public CreateMemberCommandFixture consentAgreed(boolean consentAgreed) {
+        this.consentAgreed = consentAgreed;
+        return this;
+    }
+
+    public CreateMemberCommandFixture consentVersion(String consentVersion) {
+        this.consentVersion = consentVersion;
+        return this;
+    }
+
+    public CreateMemberCommandFixture adultConfirmed(boolean adultConfirmed) {
+        this.adultConfirmed = adultConfirmed;
+        return this;
+    }
+
     public CreateMemberCommand build() {
-        return new CreateMemberCommand(socialId, nickname, email, profileImage, socialProvider);
+        return new CreateMemberCommand(
+                socialId,
+                nickname,
+                email,
+                profileImage,
+                socialProvider,
+                consentAgreed,
+                consentVersion,
+                adultConfirmed);
     }
 }

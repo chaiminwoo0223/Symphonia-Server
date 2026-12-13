@@ -9,6 +9,8 @@ import com.symphonia.member.domain.entity.SocialProvider;
 import com.symphonia.member.domain.exception.MemberAlreadyExistsException;
 import com.symphonia.member.domain.repository.MemberRepository;
 import com.symphonia.member.fixture.MemberFixture;
+import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -21,6 +23,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 class MemberRepositoryImplTest extends RepositoryTest {
 
     @Autowired private MemberRepository memberRepository;
+    @Autowired private EntityManager entityManager;
 
     @Nested
     @DisplayName("findBySocialLogin 메서드는")
@@ -67,6 +70,25 @@ class MemberRepositoryImplTest extends RepositoryTest {
     @Nested
     @DisplayName("findById 메서드는")
     class FindById {
+
+        @Test
+        @DisplayName("저장한 약관 버전과 동의 시각을 그대로 돌려준다")
+        void shouldReturnSavedConsentWhenIdExists() {
+            // given
+            LocalDateTime consentedAt = LocalDateTime.of(2026, 12, 13, 12, 0);
+            Member saved =
+                    memberRepository.save(
+                            MemberFixture.KAKAO.createWithConsent("2026-12-13", consentedAt));
+            entityManager.flush();
+            entityManager.clear();
+
+            // when
+            Optional<Member> result = memberRepository.findById(saved.getId());
+
+            // then
+            assertThat(result.orElseThrow().getConsentVersion()).isEqualTo("2026-12-13");
+            assertThat(result.orElseThrow().getConsentedAt()).isEqualTo(consentedAt);
+        }
 
         @Test
         @DisplayName("존재하는 ID면 회원을 반환한다")

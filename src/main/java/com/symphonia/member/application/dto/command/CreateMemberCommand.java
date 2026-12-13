@@ -7,4 +7,7 @@ public record CreateMemberCommand(
         String nickname,
         String email,
         String profileImage,
-        SocialProvider socialProvider) {}
+        SocialProvider socialProvider,
+        boolean consentAgreed,
+        String consentVersion,
+        boolean adultConfirmed) {}

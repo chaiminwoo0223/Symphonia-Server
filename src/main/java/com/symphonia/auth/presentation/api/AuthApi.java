@@ -22,7 +22,10 @@ public interface AuthApi {
     @PostMapping(AuthEndpoints.SIGNUP)
     @Operation(
             summary = "회원가입",
-            description = "카카오 액세스 토큰이나 구글 ID 토큰으로 회원가입을 처리하고 액세스 토큰과 리프레시 토큰을 발급합니다.")
+            description =
+                    "카카오 액세스 토큰이나 구글 ID 토큰으로 회원가입을 처리하고 액세스 토큰과 리프레시 토큰을 발급합니다."
+                            + " 약관 버전 조회에서 받은 consentVersion과 동의 여부, 성인 확인 여부를 함께 보내야 합니다."
+                            + " 동의하지 않았거나 버전이 다르거나 성인 확인이 없으면 400을 반환합니다.")
     ResponseEntity<StandardResponse<TokenResponse>> signup(
             @Valid @RequestBody SignupRequest request, HttpServletRequest httpRequest);
 

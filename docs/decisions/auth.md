@@ -24,6 +24,18 @@
 
 **소셜 검증 실패의 503 전환 (2026-11-22 결정, 이슈 #223)**: 공개키 요청 실패, 카카오 `access_token_info` 실패, 카카오 사용자 정보 조회 실패는 모두 사용자가 잠시 후 다시 시도하면 되는 외부 서비스 장애다. 500은 서버 버그처럼 읽혀 클라이언트가 재시도 안내를 보여 주기 어렵다. 그래서 500 `OAUTH_TOKEN_VERIFICATION_FAILED`와 `OAUTH_MEMBER_INFO_FETCH_FAILED`를 503 `OAUTH_TOKEN_VERIFICATION_UNAVAILABLE`과 `OAUTH_MEMBER_INFO_UNAVAILABLE`로 바꿨다. 이름은 `error-handling` 스킬의 503 어휘(`*_UNAVAILABLE`)를 따랐고, 예외도 `ServiceUnavailableException`을 상속하는 `SocialTokenVerificationUnavailableException`과 `SocialMemberInfoUnavailableException`으로 바꿨다. 구글만 503으로 바꾸는 안과 토큰 검증 코드만 바꾸는 안은 택하지 않았다. 같은 로그인 요청에서 카카오의 같은 종류 실패가 500과 503으로 갈려 클라이언트가 처리를 나눠야 하기 때문이다. 알려진 한계가 하나 있다. 카카오의 호출 한도 초과나 앱 권한 문제처럼 토큰 잘못이 아닌 4xx도 503이 되고, 이 경우 재시도로는 풀리지 않을 수 있다. 드물어서 코드를 나누지 않았다. 에러 코드 이름과 상태가 바뀌므로 클라이언트 계약이 바뀐다. 앱과 웹이 아직 배포되지 않아 지금 바꾼다.
 
+## 가입 약관 동의
+
+**(2026-12-13 결정, 이슈 #261)**: 가입 요청은 동의 여부, 약관 버전, 성인 확인 여부를 함께 보낸다. 서버는 동의한 약관의 버전과 시각을 `member`에 저장한다. 동의를 받았다는 입증 책임은 서비스에 있고, 시각만으로는 약관이 바뀐 뒤 무엇에 동의했는지 증명할 수 없기 때문이다. 검증과 버전 상수는 비회원 참여의 동의(`GatheringPolicy`)와 같은 방식으로 `MemberPolicy`에 둔다. 버전을 설정 값으로 두는 안은 기존 방식과 달라 택하지 않았다.
+
+**(2026-12-13 결정, 이슈 #261)**: 만 14세가 아니라 성인(만 19세 이상) 확인을 받는다. 술을 추천하는 서비스라 더 보수적인 기준을 택했다. 생년월일은 받지 않고 본인의 확인만 받으며, 확인 없이는 가입할 수 없으므로 따로 저장하지 않는다. 법적 요건은 확인하지 않았으므로 출시 전에 확인한다.
+
+**(2026-12-13 결정, 이슈 #261)**: 동의 기록은 탈퇴할 때 회원 행과 함께 삭제한다. 별도 테이블에 일정 기간 남기는 안은 분쟁 때 증빙이 되지만, 보관 기간, 식별값, 파기 스윕을 더 정해야 하고 남는 개인정보가 늘어 택하지 않았다. 분쟁이나 법적 요건으로 증빙이 필요해지면 재검토한다.
+
+**(2026-12-13 결정, 이슈 #261)**: 현재 약관 버전은 인증 없는 `GET /api/v1/members/consent`로 내려준다. 참여 화면 조회가 버전을 내려주는 것과 맞췄다. 앱에 버전을 고정하는 안은 API가 늘지 않지만 약관이 바뀌면 앱을 업데이트해야 가입할 수 있어 택하지 않았다. 앱이 보여 주는 약관 문구가 이 버전과 일치해야 하므로, 문구를 바꾸면 상수도 함께 바꾼다.
+
+**(2026-12-13 결정, 이슈 #261)**: 두 컬럼은 nullable로 둔다. 블루그린 배포 중 이전 버전의 가입이 값 없이 INSERT하기 때문이다. 이미 가입한 회원의 행은 값이 없고 재동의는 받지 않는다. 약관이 바뀔 때 기존 회원의 재동의가 필요해지면 별도 이슈로 다룬다.
+
 ## 보안 필터의 auth domain 참조
 
 **(2026-10-29 결정, 이슈 #147)**: `global.security`의 인증 필터와 인증 실패 핸들러는 `auth`의 `domain` 타입을 참조할 수 있다. 필터는 인터페이스(`AccessTokenProvider`, `BlacklistAccessTokenRepository`, `WithdrawnMemberRepository`(#201에서 추가))를, 핸들러는 에러 코드(`AuthErrorCode`)를 참조한다. 요청의 토큰을 검증해 인증 정보를 채우고 인증 실패를 응답하는 것은 보안 wiring 목적이기 때문이다. 구현체(`JwtAccessTokenProvider` 등)와 `infrastructure` 패키지는 참조하지 않는다. 토큰 Provider도 Repository처럼 `domain`에 인터페이스를 두고 `infrastructure`가 구현한다. gathering의 `GatheringTokenProvider`와 같은 구조다. 인터페이스가 기본 이름을 갖고, 구현체 이름에는 방식을 붙인다(`JwtAccessTokenProvider`, `UuidRefreshTokenProvider`).

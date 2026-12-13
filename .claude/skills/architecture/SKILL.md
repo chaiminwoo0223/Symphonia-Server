@@ -18,7 +18,7 @@ description: Load when designing layer structure. UseCase/Service/Api/Controller
 
 | 도메인 | 책임 |
 |---|---|
-| `member` | 회원. 탈퇴 시 `MemberDeletedEvent` 발행. 닉네임은 최대 20자(`MemberPolicy.MAX_NICKNAME_LENGTH`)이고 수정 요청이 넘으면 400, 가입 시 소셜 닉네임이 넘으면 잘라서 저장. 탈퇴 전 확인은 `gathering`의 `GetOngoingGatheringsUseCase`를 부른다 |
+| `member` | 회원. 탈퇴 시 `MemberDeletedEvent` 발행. 닉네임은 최대 20자(`MemberPolicy.MAX_NICKNAME_LENGTH`)이고 수정 요청이 넘으면 400, 가입 시 소셜 닉네임이 넘으면 잘라서 저장. 가입은 `MemberPolicy.CONSENT_VERSION` 동의와 성인 확인이 필수이고, 동의 버전과 시각은 회원과 함께 삭제. 버전은 `GET /api/v1/members/consent`(인증 없음)로 조회. 탈퇴 전 확인은 `gathering`의 `GetOngoingGatheringsUseCase`를 부른다 |
 | `auth` | 로그인, 재발급, 로그아웃(1 UseCase = 1 Service). Redis 기반 리프레시 토큰, 액세스 토큰 블랙리스트, 탈퇴한 회원 id |
 | `catalog` | 음료(`Drink`, `DrinkStyle`), 안주(`Anju`)와 그 맛, 분류 값. 적재 규칙표, `*Reader`, 수동 적재 러너 `ImportCatalogRunner` |
 | `pairing` | 자리(`Occasion`)에 맞는 술과 안주 조합 추천과 점수 계산, `Pairing`, `PairingFeedback`, 조합별 평점 집계 `PairingRatingSummary` |
