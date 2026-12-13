@@ -113,6 +113,11 @@ public class GatheringRepositoryImpl implements GatheringRepository {
     }
 
     @Override
+    public int countParticipants(Long gatheringId) {
+        return participantJpaRepository.countByGatheringIdAndWithdrawnAtIsNull(gatheringId);
+    }
+
+    @Override
     public Optional<Gathering> findByIdForUpdate(Long gatheringId) {
         return gatheringJpaRepository.findByIdForUpdate(gatheringId).map(this::toDomain);
     }

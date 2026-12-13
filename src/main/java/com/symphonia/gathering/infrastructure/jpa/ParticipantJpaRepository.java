@@ -15,6 +15,8 @@ public interface ParticipantJpaRepository extends JpaRepository<ParticipantJpaEn
     // 철회하거나 제거돼 익명화한 참여자는 읽지 않는다.
     List<ParticipantJpaEntity> findAllByGatheringIdAndWithdrawnAtIsNullOrderById(Long gatheringId);
 
+    int countByGatheringIdAndWithdrawnAtIsNull(Long gatheringId);
+
     boolean existsByGatheringIdAndGoogleSubHmac(Long gatheringId, String googleSubHmac);
 
     @Query(

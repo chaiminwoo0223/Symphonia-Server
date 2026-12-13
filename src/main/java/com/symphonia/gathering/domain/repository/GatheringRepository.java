@@ -24,6 +24,9 @@ public interface GatheringRepository {
 
     Optional<Gathering> findById(Long gatheringId);
 
+    // 참여자를 복호화하지 않고 수만 센다. 익명화한 참여자는 세지 않아, 모임을 읽었을 때의 참여자 수와 같다.
+    int countParticipants(Long gatheringId);
+
     // 모임 행을 잠그고 읽는다. 같은 모임을 잠그는 다른 요청은 이 트랜잭션이 끝날 때까지 기다린다.
     // 부르는 쪽이 트랜잭션을 열어 둔 상태여야 한다.
     Optional<Gathering> findByIdForUpdate(Long gatheringId);
